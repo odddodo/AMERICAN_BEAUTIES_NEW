@@ -1,0 +1,12 @@
+Flags actually in use (shared/confidence_tiers.csv), flag -> tier:
+  data           -> sourced
+  fresh          -> fresh
+  interp         -> estimated
+  sparse         -> estimated
+  derived        -> estimated
+  reconstructed  -> reconstructed
+  clamp          -> absent
+  absent         -> absent
+  immaterial     -> absent
+
+Modifiers appended (comma-joined, do not carry their own tier): approx, thin

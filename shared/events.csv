@@ -1,0 +1,21 @@
+event,type,start,end,key_date,source,window
+Panic of 1907,Financial crisis,,,1907-10,Reinhart-Rogoff,3
+Depression of 1920-21,Recession,1920-01,1921-07,,NBER,3
+Great Depression,Recession,1929-08,1933-03,1929-10-29,NBER; Reinhart-Rogoff,1
+Gold window closed,Policy break,,,1971-08-15,Policy record (Nixon),1
+1973-75 recession,Recession,1973-11,1975-03,1973-10,NBER,3
+Volcker shock,Policy break,,,1979-10-06,FOMC record,1
+1980 recession,Recession,1980-01,1980-07,,NBER,1
+1981-82 recession,Recession,1981-07,1982-11,,NBER,3
+Black Monday,Market shock,,,1987-10-19,Consensus,1
+Dot-com recession,Recession,2001-03,2001-11,,NBER,3
+Great Recession,Recession,2007-12,2009-06,2008-09-15,NBER; Reinhart-Rogoff,1
+COVID recession,Recession,2020-02,2020-04,2020-03,NBER,1
+1937-38 recession,Recession,1937-05,1938-06,,NBER,3
+1945 recession,Recession,1945-02,1945-10,,NBER,3
+1948-49 recession,Recession,1948-11,1949-10,,NBER,3
+1953-54 recession,Recession,1953-07,1954-05,,NBER,3
+1957-58 recession,Recession,1957-08,1958-04,,NBER,3
+1960-61 recession,Recession,1960-04,1961-02,,NBER,3
+1969-70 recession,Recession,1969-12,1970-11,,NBER,3
+1990-91 recession,Recession,1990-07,1991-03,,NBER,3

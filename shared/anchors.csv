@@ -1,0 +1,10 @@
+key,fact,from,to,type
+commodities.gold,fixed at $35/oz -- zero variance,1934-01,1971-08,pinned
+chest.waist,wage & price controls,1971-08,1974-04,pinned
+head.crown,ZIRP -- crown at domain floor,2008-12,2015-12,pinned
+head.crown,ZIRP -- second episode,2020-03,2022-03,pinned
+bonds.hy,high-yield market absent,,1983,absence
+bonds.mbs,agency MBS absent,,1970,absence
+realestate.reits,REITs absent,,1960,absence
+equities.crypto,crypto absent,,2009,absence
+head.eyes,"VIX unavailable (data, not asset)",,1990,absence

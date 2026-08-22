@@ -1,0 +1,14 @@
+key,parent,relation,birth,slot,depth,aggregate,comment,birth_basis,relation_year
+bonds.treasuries,bonds,subdivision,1945,,0,1,,asserted,1945
+bonds.treasuries.nominal,bonds.treasuries,subdivision,1945,,0,0,,left_censored,1945
+bonds.treasuries.tips,bonds.treasuries.nominal,ambiguous,2011,,0,0,first_issuance=1997; birth is the computed materiality year (Task 3 / scripts/compute_births.py) -- share of part_total was only 0.06% in 1997,interpolated,1997
+bonds.agency_debt,bonds,branch,1959,,0,0,,observed,1959
+bonds.municipals,bonds,subdivision,1945,,0,0,,left_censored,1945
+bonds.corporate,bonds,subdivision,1945,,0,1,,observed,1945
+bonds.corporate.investment_grade,bonds.corporate,subdivision,1945,,0,0,,left_censored,1945
+bonds.corporate.high_yield,bonds.corporate.investment_grade,ambiguous,1983,6,1,0,asserted -- insufficient_data (5 real observations; non-monotonic; see births_computed.csv). Do not interpolate a birth year out of five points (Task 3).,asserted,1983
+bonds.agency_mbs,bonds,ambiguous,1973,0,1,0,,observed,1973
+bonds.agency_mbs.private_label_mbs,bonds.agency_mbs,branch,,,2,0,,no_data,
+bonds.abs,bonds,branch,1987,3,1,1,,observed,1987
+bonds.abs.auto_card,bonds.abs,ambiguous,1987,,1,0,,observed,1987
+bonds.abs.clo,bonds.abs.auto_card,subdivision,,,1,0,,no_data,

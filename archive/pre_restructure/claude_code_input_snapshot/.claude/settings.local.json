@@ -1,0 +1,20 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python -c \"import pandas, openpyxl; print\\('ok', pandas.__version__, openpyxl.__version__\\)\")",
+      "Bash(python -c ' *)",
+      "Bash(where python *)",
+      "Bash(pip --version)",
+      "Bash(pip list *)",
+      "PowerShell(try { $r = Invoke-WebRequest -Uri \"https://fred.stlouisfed.org/graph/fredgraph.csv?id=M2SL\" -TimeoutSec 10 -UseBasicParsing; Write-Output \"STATUS $\\($r.StatusCode\\)\"; Write-Output $r.Content.Substring\\(0,200\\) } catch { Write-Output \"ERR $_\" })",
+      "Read(//c//**)",
+      "Bash(python -c \"import openpyxl; print\\(openpyxl.__version__\\)\")",
+      "Bash(python3 -c \"import openpyxl, pandas; print\\('ok'\\)\")",
+      "Bash(py -c \"import openpyxl; print\\('ok'\\)\")",
+      "Bash(pip install *)",
+      "Bash(powershell -Command \"Get-Item 'C:\\\\Users\\\\dodo\\\\Documents\\\\WIEDENSKI\\\\WORK\\\\OWN\\\\AMERICAN_BEAUTIES\\\\claude_code_input\\\\US_Chest_Dataset.xlsx' | Select-Object FullName,LastWriteTime,CreationTime\")",
+      "Bash(powershell -Command \"\\(Get-Item 'C:\\\\Users\\\\dodo\\\\Documents\\\\WIEDENSKI'\\).Attributes\")",
+      "Bash(powershell -Command 'Get-ChildItem -Path '\\\\''C:$Recycle.Bin'\\\\'' -Recurse -Filter '\\\\''*.xlsx'\\\\'' -ErrorAction SilentlyContinue | Select-Object FullName,Length,LastWriteTime')"
+    ]
+  }
+}

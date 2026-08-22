@@ -1,0 +1,218 @@
+# -*- coding: utf-8 -*-
+"""
+part_head_gh.py -- Head resolver, Grasshopper Python component.
+Thin: a config block plus a bodylib call (MARKET_BODY.md Sec 2.5). Emits normalised
+numbers under stable keys -- builds no geometry (Sec 2.1).
+
+Unlike the chest, the head's own CSV (part_head.csv) is ALREADY continuous monthly
+resolution across its full history (PART_HEAD.md Sec 6 header note) -- there is no
+separate coarser-annual/finer-monthly split, so this resolver takes no `csv_monthly`
+input.
+
+INPUTS
+    start        float   window start, fractional year ok (e.g. 2019.0)
+    end          float   window end (e.g. 2019.9167)
+    csv          str     full path to part_head.csv (required, Item access)
+    domains      str     full path to shared/domains.csv (required, Item access)
+    sigma_table  str     full path to shared/sigma_tables.csv (required, Item access) --
+                         window-matched history for sigma (patch_01 amendment A / I11)
+    render_limits str    full path to shared/render_limits.csv (required, Item access) --
+                         absolute render bounds, applied as a remap not a truncation
+                         (patch_02, AMENDMENT_02_RENDER_LIMITS.md / I15)
+    events       str     full path to shared/events.csv (reserved -- see part_chest_gh.py)
+    strip_n      int     default 1. When >1, splits [start,end] into N equal
+                         sub-windows and emits N resolutions (keys suffixed .f0/.f1/...)
+                         instead of one averaged body -- MARKET_BODY.md I14/Sec 2.3b.
+                         Also selects render_limits' raised-floor row set.
+
+OUTPUTS
+    keys      list of str    '<part>.<segment>.<field>' (or '....<field>.fN' when
+                             strip_n>1), canonical order (Sec 2.2). `top`/`bottom` are
+                             already remapped into [w_min,w_max]; `thickness` already
+                             water-filled into [t_min,t_max] and summing to 1.
+    values    list of float  parallel to keys
+    flags     list of str    one per segment (frame-major if strip_n>1), comma-joined:
+                             data|interp|sparse|clamp, plus 'approx' (window length
+                             interpolated in sigma_table) and/or 'thin' (thickness below
+                             MIN_OBS, patch_01 amendment D)
+    segments  list of str    segment names, proximal -> distal (crown, eyes, jaw, neck)
+    json      str            the whole resolution as one object, for export
+    warning   str            non-empty if the window is under 1 month or over 3 years
+                             with strip_n<=1 -- MARKET_BODY.md Sec 2.3b
+
+part_total is left blank for the head (units exception, PART_HEAD.md Sec 1) -- segments
+are percentage points, not shares of one quantity.
+
+GHPython-compatible: no f-strings, no walrus operator. No RhinoCommon import needed.
+"""
+import sys
+import json as _json
+
+_LIB = r"C:\Users\dodo\Documents\WIEDENSKI\WORK\OWN\AMERICAN_BEAUTIES\market-body\lib"
+if _LIB not in sys.path:
+    sys.path.insert(0, _LIB)
+# bodylib is under active development -- GHPython/IronPython caches modules by name
+# across a Grasshopper session, so an edit on disk otherwise wouldn't be picked up
+# until Rhino restarts. Force a fresh read every solve.
+if "bodylib" in sys.modules:
+    del sys.modules["bodylib"]
+import bodylib as bl
+
+PART = "head"
+SEGMENTS = ["crown", "eyes", "jaw", "neck"]
+SEG_COL = {"crown": "seg_crown", "eyes": "seg_eyes", "jaw": "seg_jaw", "neck": "seg_neck"}
+# crown (near-zero during ZIRP) and neck (a signed curve slope, designed to go negative)
+# use an absolute (pp) difference instead of a percent-change ratio -- see
+# bodylib.change_value's docstring. Keep in sync with
+# scripts/compute_sigma_tables.py's SIGNED_DIFF_SEGMENTS.
+CHANGE_MODE = {"crown": "diff", "neck": "diff"}
+
+# constants live in one block (Sec 2.3)
+TAPER_GAIN = 0.06
+SIGMA_CLAMP = 3.0
+MIN_T = 0.05
+TRAIL_YEARS = 10.0   # thickness's fixed trailing period, independent of start/end (I13-C)
+MIN_OBS = 24         # fewer trailing observations -> segment flagged 'thin'
+# fallback if a key is somehow missing from domains.csv -- shouldn't happen in practice
+DEFAULT_DOMAIN = {"space": "linear", "lo": 0.0, "hi": 1.0, "t_lo": 1.0, "t_hi": 1.0}
+
+
+def resolve_part(start, end, csv_path, domains, sigma_table):
+    data = bl.load_series(csv_path, list(SEG_COL.values()))
+
+    fields = {}
+    vols = {}
+    thin = {}
+    for seg in SEGMENTS:
+        key = SEG_COL[seg]
+        mode = CHANGE_MODE.get(seg, "ratio")
+        series = data[key]
+
+        v_end, flag = bl.resolve(series, end)
+        v_start, _ = bl.resolve(series, start)
+
+        change = bl.change_value(v_start, v_end, mode) if (v_start is not None and v_end is not None) else 0.0
+        mu, sigma_stat, approx = bl.sigma_lookup(sigma_table, PART + "." + seg, end - start)
+        sigma = 0.0 if sigma_stat == 0 else (change - mu) / sigma_stat
+
+        vol, n_obs = bl.trailing_volatility(series, end, TRAIL_YEARS)
+        vols[seg] = vol
+        thin[seg] = n_obs < MIN_OBS
+
+        domain = domains.get(PART + "." + seg, DEFAULT_DOMAIN)
+        w = bl.normalise(v_end, domain)
+        w = 0.0 if w is None else w
+        h = TAPER_GAIN * bl.clamp(sigma, -SIGMA_CLAMP, SIGMA_CLAMP)
+
+        flag_parts = [flag]
+        if approx:
+            flag_parts.append("approx")
+        if thin[seg]:
+            flag_parts.append("thin")
+
+        fields[seg] = {
+            "level": v_end,
+            "sigma": round(sigma, 4),
+            "top": bl.clamp(w - h, 0.0, 1.0),
+            "bottom": bl.clamp(w + h, 0.0, 1.0),
+            "flag": ",".join(flag_parts),
+            "width": round(w, 4),        # pre-taper normalised width -- metadata, not an emit() key
+            "volatility": round(vol, 4), # raw (un-normalised) std over the trailing period -- metadata
+        }
+
+    # Thickness: segments with enough trailing observations share proportional to their
+    # own volatility; 'thin' segments (or an all-thin part) get an equal floor share
+    # instead (patch_01 amendment C). Given the head's continuous monthly cadence,
+    # TRAIL_YEARS=10 gives ~120 observations per segment once each segment's own history
+    # is that deep -- 'thin' mainly shows up for the first ~2 years after a segment's
+    # birth (e.g. right after 1990-01 for eyes, or 1954-07 for crown).
+    # Not rounded here: these shares feed straight into apply_render_limits'
+    # water-filling allocation (AMENDMENT_02_RENDER_LIMITS.md Sec 3), which is only
+    # guaranteed to sum to 1.0 if its input does too -- round once, at the very end,
+    # after that allocation, not before it.
+    valid_vols = dict((s, vols[s]) for s in SEGMENTS if not thin[s])
+    sv = sum(valid_vols.values())
+    if not valid_vols or sv <= 0:
+        for seg in SEGMENTS:
+            fields[seg]["thickness"] = 1.0 / len(SEGMENTS)
+    else:
+        n_thin = len(SEGMENTS) - len(valid_vols)
+        remaining = max(0.0, 1.0 - MIN_T * n_thin)
+        for seg in SEGMENTS:
+            if thin[seg]:
+                fields[seg]["thickness"] = MIN_T
+            else:
+                fields[seg]["thickness"] = remaining * (vols[seg] / sv)
+
+    return fields
+
+
+MIN_WINDOW_YEARS = 1.0 / 12.0   # < 1 month: warn (only market-priced series update daily)
+STRIP_WINDOW_YEARS = 3.0        # > 3 years with strip_n<=1: suggest a strip (I14)
+
+
+def run(start, end, csv_path, domains_map, sigma_map, render_limits_map, strip_n=1):
+    """Orchestrates resolve_part over 1 or (strip_n>1) N equal sub-windows, applies the
+    render-limits remap/water-filling (AMENDMENT_02_RENDER_LIMITS.md -- a final transform
+    on already-correct numbers, done here rather than inside resolve_part), and builds the
+    window-guidance warning (Sec 2.3b). Factored out of the GHPython entry point so it's
+    callable/testable the same way in and out of Grasshopper.
+    -> (keys, values, flags, json_str, warning)."""
+    strip_n = int(strip_n) if strip_n and strip_n > 1 else 1
+    span = end - start
+    is_strip = strip_n > 1
+    w_min, w_max, t_min, t_max = render_limits_map.get((PART, is_strip), (0.0, 1.0, MIN_T, 1.0))
+
+    warn_parts = []
+    if span < MIN_WINDOW_YEARS:
+        warn_parts.append("window under 1 month: only market-priced series update "
+                           "daily -- this renders a body frozen by construction, "
+                           "not a faster one")
+    if span > STRIP_WINDOW_YEARS and strip_n <= 1:
+        warn_parts.append("window over 3 years with strip_n=1: a single body's net "
+                           "change no longer stands in for the path (I14) -- "
+                           "consider strip_n>1 to render a strip instead")
+    warning = " | ".join(warn_parts)
+
+    if strip_n <= 1:
+        fields = resolve_part(start, end, csv_path, domains_map, sigma_map)
+        bl.apply_render_limits(fields, SEGMENTS, w_min, w_max, t_min, t_max)
+        keys, values, flags = bl.emit(PART, SEGMENTS, fields)
+        json_str = _json.dumps({"part": PART, "start": start, "end": end,
+                                 "segments": SEGMENTS, "fields": fields})
+    else:
+        frame_span = span / strip_n
+        frames_fields = []
+        for i in range(strip_n):
+            fs, fe = start + i * frame_span, start + (i + 1) * frame_span
+            f = resolve_part(fs, fe, csv_path, domains_map, sigma_map)
+            bl.apply_render_limits(f, SEGMENTS, w_min, w_max, t_min, t_max)
+            frames_fields.append(f)
+        keys, values, flags = bl.emit_strip(PART, SEGMENTS, frames_fields)
+        json_str = _json.dumps({"part": PART, "start": start, "end": end, "strip_n": strip_n,
+                                 "segments": SEGMENTS, "frames": frames_fields})
+
+    # TASKS_BONDS_STRUCTURAL.md Task 2: head has no part_total column at all (Sec 1.5) --
+    # see part_chest_gh.py's run() for the same reasoning.
+    part_scalars = bl.build_part_scalars(None, "absent")
+    json_str = _json.dumps(dict(_json.loads(json_str), part_scalars=part_scalars))
+
+    return keys, values, flags, json_str, warning, part_scalars
+
+
+# ---------------- main (GHPython entry point) ----------------
+# Grasshopper injects start/end/csv/domains/sigma_table/render_limits/events/strip_n as
+# module globals; guard with globals() so this file can also be `import`ed by
+# scripts/validate.py.
+segments = SEGMENTS
+if "start" in globals():
+    if start is None or end is None or not csv or not domains or not sigma_table or not render_limits:
+        keys, values, flags, json, warning = [], [], [], "{}", ""
+        part_scalars = bl.build_part_scalars(None, "absent")
+    else:
+        domains_map = bl.load_domains(domains)
+        sigma_map = bl.load_sigma_table(sigma_table)
+        render_limits_map = bl.load_render_limits(render_limits)
+        _strip_n = strip_n if ("strip_n" in globals() and strip_n) else 1
+        keys, values, flags, json, warning, part_scalars = run(start, end, csv, domains_map, sigma_map,
+                                                                 render_limits_map, _strip_n)

@@ -1,0 +1,11 @@
+*.bak
+*.bak_*
+__pycache__/
+*.pyc
+*.pyo
+*.3dm
+*.3dmbak
+~$*
+Thumbs.db
+desktop.ini
+.DS_Store

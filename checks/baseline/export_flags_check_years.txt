@@ -1,0 +1,264 @@
+=== 1939 ===  window[1938.0,1939.0] annual
+head        data_frac 0.25
+  head.crown               0.8000    clamp,thin absent
+  head.eyes                23.3473   clamp,thin absent
+  head.jaw                 2.1100    data       sourced
+  head.neck                0.6400    clamp,thin absent
+chest       data_frac 1.00
+  chest.labor              82.8000   data,thin  sourced
+  chest.shoulders          61.5596   sparse,thin estimated
+  chest.heart              25.5250   sparse,thin estimated
+  chest.waist              0.0000    data,thin  sourced
+  chest.hips               43.0110   data,thin  sourced
+bonds       data_frac 0.00
+  bonds.treasuries.nominal —         absent     absent
+  bonds.treasuries.tips    —         absent     absent
+  bonds.agency_debt        —         absent     absent
+  bonds.municipals         —         absent     absent
+  bonds.corporate.investment_grade —         absent     absent
+  bonds.agency_mbs         —         absent     absent
+  bonds.agency_mbs.private_label_mbs —         absent     absent
+  bonds.corporate.high_yield —         absent     absent
+  bonds.abs.auto_card      —         absent     absent
+  bonds.abs.clo            —         absent     absent
+
+=== 1944 ===  window[1943.0,1944.0] annual
+head        data_frac 0.25
+  head.crown               0.8000    clamp,thin absent
+  head.eyes                23.3473   clamp,thin absent
+  head.jaw                 1.0400    data       sourced
+  head.neck                0.6400    clamp,thin absent
+chest       data_frac 1.00
+  chest.labor              98.8000   data,thin  sourced
+  chest.shoulders          60.4322   sparse,thin estimated
+  chest.heart              20.6150   sparse,thin estimated
+  chest.waist              2.3000    data,thin  sourced
+  chest.hips               89.7320   data,thin  sourced
+bonds       data_frac 0.00
+  bonds.treasuries.nominal —         absent     absent
+  bonds.treasuries.tips    —         absent     absent
+  bonds.agency_debt        —         absent     absent
+  bonds.municipals         —         absent     absent
+  bonds.corporate.investment_grade —         absent     absent
+  bonds.agency_mbs         —         absent     absent
+  bonds.agency_mbs.private_label_mbs —         absent     absent
+  bonds.corporate.high_yield —         absent     absent
+  bonds.abs.auto_card      —         absent     absent
+  bonds.abs.clo            —         absent     absent
+
+=== 1946 ===  window[1945.0,1946.0] annual
+head        data_frac 0.25
+  head.crown               0.8000    clamp,thin absent
+  head.eyes                23.3473   clamp,thin absent
+  head.jaw                 0.4700    data       sourced
+  head.neck                0.6400    clamp,thin absent
+chest       data_frac 1.00
+  chest.labor              96.1000   data,thin  sourced
+  chest.shoulders          59.9812   sparse,thin estimated
+  chest.heart              18.6510   sparse,thin estimated
+  chest.waist              18.1000   data,thin  sourced
+  chest.hips               117.9820  data,thin  sourced
+bonds       data_frac 0.20
+  bonds.treasuries.nominal 27.1428   clamp,thin absent
+  bonds.treasuries.tips    —         absent     absent
+  bonds.agency_debt        0.5123    data,immaterial absent
+  bonds.municipals         5.3504    data,thin  sourced
+  bonds.corporate.investment_grade 12.2246   data,thin  sourced
+  bonds.agency_mbs         —         absent     absent
+  bonds.agency_mbs.private_label_mbs —         absent     absent
+  bonds.corporate.high_yield —         absent     absent
+  bonds.abs.auto_card      —         absent     absent
+  bonds.abs.clo            —         absent     absent
+
+=== 1956 ===  window[1955.0,1956.0] annual
+head        data_frac 0.75
+  head.crown               2.4500    data,thin  sourced
+  head.eyes                23.3473   clamp,thin absent
+  head.jaw                 0.4900    data       sourced
+  head.neck                0.4900    data       sourced
+chest       data_frac 1.00
+  chest.labor              95.8000   data,thin  sourced
+  chest.shoulders          57.7264   sparse,thin estimated
+  chest.heart              8.8310    sparse,thin estimated
+  chest.waist              3.0000    data,thin  sourced
+  chest.hips               60.8020   data,thin  sourced
+bonds       data_frac 0.20
+  bonds.treasuries.nominal 27.1428   clamp,thin absent
+  bonds.treasuries.tips    —         absent     absent
+  bonds.agency_debt        0.8483    data,immaterial absent
+  bonds.municipals         11.1051   data,thin  sourced
+  bonds.corporate.investment_grade 14.6726   data,thin  sourced
+  bonds.agency_mbs         0.0332    data,immaterial absent
+  bonds.agency_mbs.private_label_mbs —         absent     absent
+  bonds.corporate.high_yield —         absent     absent
+  bonds.abs.auto_card      —         absent     absent
+  bonds.abs.clo            —         absent     absent
+
+=== 1965 ===  window[1964.0,1965.0] annual
+head        data_frac 0.75
+  head.crown               3.9000    data       sourced
+  head.eyes                23.3473   clamp,thin absent
+  head.jaw                 0.3700    data       sourced
+  head.neck                0.3800    data       sourced
+chest       data_frac 1.00
+  chest.labor              96.0000   data,thin  sourced
+  chest.shoulders          61.8870   data,thin  sourced
+  chest.heart              8.1230    data,thin  sourced
+  chest.waist              1.9000    data,thin  sourced
+  chest.hips               42.7220   data,thin  sourced
+bonds       data_frac 0.30
+  bonds.treasuries.nominal 27.1428   clamp,thin absent
+  bonds.treasuries.tips    —         absent     absent
+  bonds.agency_debt        1.9113    data,thin  sourced
+  bonds.municipals         13.5306   data,thin  sourced
+  bonds.corporate.investment_grade 16.5937   data,thin  sourced
+  bonds.agency_mbs         0.1171    data,immaterial absent
+  bonds.agency_mbs.private_label_mbs —         absent     absent
+  bonds.corporate.high_yield —         absent     absent
+  bonds.abs.auto_card      —         absent     absent
+  bonds.abs.clo            —         absent     absent
+
+=== 1972 ===  window[1971.0,1972.0] annual
+head        data_frac 0.75
+  head.crown               3.5100    data       sourced
+  head.eyes                23.3473   clamp,thin absent
+  head.jaw                 1.0400    data       sourced
+  head.neck                2.5700    data       sourced
+chest       data_frac 1.00
+  chest.labor              94.8000   data,thin  sourced
+  chest.shoulders          62.7290   data,thin  sourced
+  chest.heart              12.9520   data,thin  sourced
+  chest.waist              3.4000    data,thin  sourced
+  chest.hips               33.3850   data,thin  sourced
+bonds       data_frac 0.40
+  bonds.treasuries.nominal 25.9246   data,thin  sourced
+  bonds.treasuries.tips    —         absent     absent
+  bonds.agency_debt        3.4044    data,thin  sourced
+  bonds.municipals         13.6970   data,thin  sourced
+  bonds.corporate.investment_grade 19.5007   data,thin  sourced
+  bonds.agency_mbs         1.1262    data,immaterial absent
+  bonds.agency_mbs.private_label_mbs —         absent     absent
+  bonds.corporate.high_yield —         absent     absent
+  bonds.abs.auto_card      —         absent     absent
+  bonds.abs.clo            —         absent     absent
+
+=== 1983 ===  window[1982.0,1983.0] annual
+head        data_frac 0.75
+  head.crown               8.6800    data       sourced
+  head.eyes                23.3473   clamp,thin absent
+  head.jaw                 2.1500    data       sourced
+  head.neck                2.6000    data       sourced
+chest       data_frac 1.00
+  chest.labor              91.7000   data,thin  sourced
+  chest.shoulders          58.4340   data,thin  sourced
+  chest.heart              11.4170   data,thin  sourced
+  chest.waist              3.8000    data,thin  sourced
+  chest.hips               37.8920   data,thin  sourced
+bonds       data_frac 0.60
+  bonds.treasuries.nominal 32.3177   data,thin  sourced
+  bonds.treasuries.tips    —         absent     absent
+  bonds.agency_debt        5.8277    data,thin  sourced
+  bonds.municipals         12.3888   data,thin  sourced
+  bonds.corporate.investment_grade 19.4305   sparse,thin estimated
+  bonds.agency_mbs         6.7366    data,thin  sourced
+  bonds.agency_mbs.private_label_mbs —         absent     absent
+  bonds.corporate.high_yield 2.0716    sparse,thin estimated
+  bonds.abs.auto_card      0.1006    data,immaterial absent
+  bonds.abs.clo            —         absent     absent
+
+=== 1987 ===  window[1986.0,1987.0] annual
+head        data_frac 0.75
+  head.crown               6.4300    data       sourced
+  head.eyes                23.3473   clamp,thin absent
+  head.jaw                 1.3600    data       sourced
+  head.neck                1.6500    data       sourced
+chest       data_frac 1.00
+  chest.labor              94.3000   data,thin  sourced
+  chest.shoulders          58.2160   data,thin  sourced
+  chest.heart              3.6070    data,thin  sourced
+  chest.waist              4.4000    data,thin  sourced
+  chest.hips               48.4040   data,thin  sourced
+bonds       data_frac 0.70
+  bonds.treasuries.nominal 40.2485   data,thin  sourced
+  bonds.treasuries.tips    —         absent     absent
+  bonds.agency_debt        6.3478    data,thin  sourced
+  bonds.municipals         16.8420   data,thin  sourced
+  bonds.corporate.investment_grade 23.6936   sparse,thin estimated
+  bonds.agency_mbs         13.7877   data,thin  sourced
+  bonds.agency_mbs.private_label_mbs —         absent     absent
+  bonds.corporate.high_yield 3.1645    sparse,thin estimated
+  bonds.abs.auto_card      2.4375    data,thin  sourced
+  bonds.abs.clo            —         absent     absent
+
+=== 2000 ===  window[1999.0,2000.0] annual
+head        data_frac 1.00
+  head.crown               5.4500    data       sourced
+  head.eyes                23.2020   data       sourced
+  head.jaw                 0.5500    data       sourced
+  head.neck                1.3400    data       sourced
+chest       data_frac 1.00
+  chest.labor              96.1000   data,thin  sourced
+  chest.shoulders          48.0650   data,thin  sourced
+  chest.heart              6.2140    data,thin  sourced
+  chest.waist              3.4000    data,thin  sourced
+  chest.hips               55.3450   data,thin  sourced
+bonds       data_frac 0.70
+  bonds.treasuries.nominal 40.7611   sparse,thin estimated
+  bonds.treasuries.tips    0.8276    sparse,immaterial absent
+  bonds.agency_debt        17.8152   data,thin  sourced
+  bonds.municipals         11.5980   data,thin  sourced
+  bonds.corporate.investment_grade 46.1535   sparse,thin estimated
+  bonds.agency_mbs         24.3196   data,thin  sourced
+  bonds.agency_mbs.private_label_mbs —         absent     absent
+  bonds.corporate.high_yield 4.2712    sparse,thin estimated
+  bonds.abs.auto_card      14.7779   data,thin  sourced
+  bonds.abs.clo            —         absent     absent
+
+=== 2015 ===  window[2014.0,2015.0] annual
+head        data_frac 1.00
+  head.crown               0.1100    data       sourced
+  head.eyes                19.1195   data       sourced
+  head.jaw                 0.9900    data       sourced
+  head.neck                1.8500    data       sourced
+chest       data_frac 1.00
+  chest.labor              95.0000   data,thin  sourced
+  chest.shoulders          67.9240   data,thin  sourced
+  chest.heart              5.7200    data,thin  sourced
+  chest.waist              0.7000    data,thin  sourced
+  chest.hips               99.5230   data,thin  sourced
+bonds       data_frac 0.60
+  bonds.treasuries.nominal 63.7724   sparse,thin estimated
+  bonds.treasuries.tips    5.4621    sparse,thin estimated
+  bonds.agency_debt        34.9216   data,thin  sourced
+  bonds.municipals         17.1043   data,thin  sourced
+  bonds.corporate.investment_grade 64.5800   clamp,thin absent
+  bonds.agency_mbs         9.7349    data,thin  sourced
+  bonds.agency_mbs.private_label_mbs —         absent     absent
+  bonds.corporate.high_yield 5.4813    clamp,thin absent
+  bonds.abs.auto_card      7.2354    data,thin  sourced
+  bonds.abs.clo            —         absent     absent
+
+=== 2021 ===  window[2020.0,2021.0] annual
+head        data_frac 1.00
+  head.crown               0.0900    data       sourced
+  head.eyes                24.9100   data       sourced
+  head.jaw                 0.7900    data       sourced
+  head.neck                1.0000    data       sourced
+chest       data_frac 1.00
+  chest.labor              96.1000   data,thin  sourced
+  chest.shoulders          93.4890   data,thin  sourced
+  chest.heart              12.4660   data,thin  sourced
+  chest.waist              7.0000    data,thin  sourced
+  chest.hips               128.7920  data,thin  sourced
+bonds       data_frac 0.40
+  bonds.treasuries.nominal 69.7084   clamp,thin absent
+  bonds.treasuries.tips    6.1403    clamp,thin absent
+  bonds.agency_debt        35.5608   data,thin  sourced
+  bonds.municipals         14.3062   data,thin  sourced
+  bonds.corporate.investment_grade 64.5800   clamp,thin absent
+  bonds.agency_mbs         10.8793   data,thin  sourced
+  bonds.agency_mbs.private_label_mbs —         absent     absent
+  bonds.corporate.high_yield 5.4813    clamp,thin absent
+  bonds.abs.auto_card      6.0435    data,thin  sourced
+  bonds.abs.clo            —         absent     absent
+

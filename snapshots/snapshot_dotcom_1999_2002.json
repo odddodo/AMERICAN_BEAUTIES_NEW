@@ -1,0 +1,141 @@
+{
+  "window": {
+    "start": 1999.0,
+    "end": 2002.0,
+    "resolution": "annual"
+  },
+  "render": {
+    "chest": {
+      "scale": 200.0,
+      "height": 150.0
+    },
+    "head": {
+      "scale": 150.0,
+      "height": 50.0
+    }
+  },
+  "segments": [
+    {
+      "key": "head.crown",
+      "level": 1.73,
+      "sigma": -0.9012,
+      "top": 0.35888201018082916,
+      "bottom": 0.26695880183625587,
+      "thickness": 0.2429076328796933,
+      "flag": "data"
+    },
+    {
+      "key": "head.eyes",
+      "level": 22.2529,
+      "sigma": -0.5054,
+      "top": 0.6162080417183317,
+      "bottom": 0.5646560026419952,
+      "thickness": 0.4,
+      "flag": "data"
+    },
+    {
+      "key": "head.jaw",
+      "level": 1.32,
+      "sigma": 0.2719,
+      "top": 0.5047665168495273,
+      "bottom": 0.5324966410452094,
+      "thickness": 0.11632867465984784,
+      "flag": "data"
+    },
+    {
+      "key": "head.neck",
+      "level": 3.39,
+      "sigma": 1.7432,
+      "top": 0.8435361448453645,
+      "bottom": 1.0,
+      "thickness": 0.2407636924604589,
+      "flag": "data"
+    },
+    {
+      "key": "chest.labor",
+      "level": 94.0,
+      "sigma": -0.4672,
+      "top": 0.7596447789398734,
+      "bottom": 0.7103087094322191,
+      "thickness": 0.2,
+      "flag": "data,thin"
+    },
+    {
+      "key": "chest.shoulders",
+      "level": 52.847,
+      "sigma": 0.8819,
+      "top": 0.2838686272332248,
+      "bottom": 0.37699586054811346,
+      "thickness": 0.2,
+      "flag": "data,thin"
+    },
+    {
+      "key": "chest.heart",
+      "level": 6.229,
+      "sigma": 0.0794,
+      "top": 0.48509882772594665,
+      "bottom": 0.49348237649210414,
+      "thickness": 0.2,
+      "flag": "data,thin"
+    },
+    {
+      "key": "chest.waist",
+      "level": 2.4,
+      "sigma": -0.1018,
+      "top": 0.3773313302345727,
+      "bottom": 0.36657928429056696,
+      "thickness": 0.2,
+      "flag": "data,thin"
+    },
+    {
+      "key": "chest.hips",
+      "level": 56.95,
+      "sigma": -0.3976,
+      "top": 0.41881029950786247,
+      "bottom": 0.3768208841823519,
+      "thickness": 0.2,
+      "flag": "data,thin"
+    }
+  ],
+  "part_scalars": {
+    "head": {
+      "part_total": null,
+      "part_total_flag": "absent",
+      "data_fraction": null,
+      "seg_sum": null,
+      "residual_pct": null
+    },
+    "chest": {
+      "part_total": null,
+      "part_total_flag": "absent",
+      "data_fraction": null,
+      "seg_sum": null,
+      "residual_pct": null
+    }
+  },
+  "data_frac": null,
+  "context": {
+    "note": "Only chest and head are built (MARKET_BODY.md Sec 1.8); the four limbs (equities, commodities, bonds, real estate) are not yet represented here -- absence is a build-status fact, not a signal.",
+    "limbs": []
+  },
+  "events": [
+    {
+      "event": "Dot-com recession",
+      "type": "Recession",
+      "start": "2001-03",
+      "end": "2001-11",
+      "key_date": "",
+      "source": "NBER"
+    }
+  ],
+  "anchors": [
+    {
+      "key": "equities.crypto",
+      "fact": "crypto absent",
+      "from": "",
+      "to": "2009",
+      "type": "absence"
+    }
+  ],
+  "spec_ref": "MARKET_BODY.md v2 -- see Sec 2.2 for key naming, Sec 3 for reading protocol, Sec 3.2b for the dating protocol (read anchors before taper)"
+}

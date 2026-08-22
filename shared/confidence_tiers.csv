@@ -1,0 +1,10 @@
+flag,tier,r,g,b
+data,sourced,-1,-1,-1
+fresh,fresh,180,180,180
+interp,estimated,128,128,128
+sparse,estimated,128,128,128
+derived,estimated,128,128,128
+reconstructed,reconstructed,80,80,80
+clamp,absent,0,0,0
+absent,absent,0,0,0
+immaterial,absent,0,0,0
