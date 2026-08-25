@@ -15,7 +15,7 @@ import json
 import os
 import sys
 
-ROOT = r"C:\Users\dodo\Documents\WIEDENSKI\WORK\OWN\AMERICAN_BEAUTIES\market-body"
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "lib"))
 sys.path.insert(0, os.path.join(ROOT, "parts", "chest"))
 sys.path.insert(0, os.path.join(ROOT, "parts", "head"))

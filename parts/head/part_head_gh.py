@@ -48,7 +48,7 @@ GHPython-compatible: no f-strings, no walrus operator. No RhinoCommon import nee
 import sys
 import json as _json
 
-_LIB = r"C:\Users\dodo\Documents\WIEDENSKI\WORK\OWN\AMERICAN_BEAUTIES\market-body\lib"
+_LIB = r"C:\Users\dodo\Documents\WIEDENSKI\WORK\OWN\AMERICAN_BEAUTIES\01_RESTRUCTURE\lib"
 if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
 # bodylib is under active development -- GHPython/IronPython caches modules by name
@@ -88,8 +88,12 @@ def resolve_part(start, end, csv_path, domains, sigma_table):
         mode = CHANGE_MODE.get(seg, "ratio")
         series = data[key]
 
-        v_end, flag = bl.resolve(series, end)
-        v_start, _ = bl.resolve(series, start)
+        # CANON.md Part 8 step 2: resolve_gated, not resolve() -- a query before this
+        # segment's own first observation is honestly 'absent' (zero geometry), never a
+        # fabricated backward clamp. No reconstruction source for any head segment yet
+        # (reconstruct=None); this is a pure bugfix here.
+        v_end, flag = bl.resolve_gated(series, end)
+        v_start, _ = bl.resolve_gated(series, start)
 
         change = bl.change_value(v_start, v_end, mode) if (v_start is not None and v_end is not None) else 0.0
         mu, sigma_stat, approx = bl.sigma_lookup(sigma_table, PART + "." + seg, end - start)
@@ -130,19 +134,17 @@ def resolve_part(start, end, csv_path, domains, sigma_table):
     # water-filling allocation (AMENDMENT_02_RENDER_LIMITS.md Sec 3), which is only
     # guaranteed to sum to 1.0 if its input does too -- round once, at the very end,
     # after that allocation, not before it.
-    valid_vols = dict((s, vols[s]) for s in SEGMENTS if not thin[s])
-    sv = sum(valid_vols.values())
-    if not valid_vols or sv <= 0:
-        for seg in SEGMENTS:
-            fields[seg]["thickness"] = 1.0 / len(SEGMENTS)
-    else:
-        n_thin = len(SEGMENTS) - len(valid_vols)
-        remaining = max(0.0, 1.0 - MIN_T * n_thin)
-        for seg in SEGMENTS:
-            if thin[seg]:
-                fields[seg]["thickness"] = MIN_T
-            else:
-                fields[seg]["thickness"] = remaining * (vols[seg] / sv)
+    # TASKS_TO_SECOND_LEG.md Task 5.1: present-filtered (post-Step-2, crown/eyes/neck are
+    # legitimately 'absent' before their own first observation -- an absent segment must
+    # not silently take a floor share that belongs to its present siblings, e.g. jaw
+    # alone through 1919-1952). One shared allocator, not a local copy --
+    # bl.allocate_thin_shares, also used by chest/bonds.
+    present = [s for s in SEGMENTS if "absent" not in fields[s]["flag"]]
+    for seg, t in bl.allocate_thin_shares(vols, thin, present, MIN_T).items():
+        fields[seg]["thickness"] = t
+    for seg in SEGMENTS:
+        if seg not in present:
+            fields[seg]["thickness"] = 0.0
 
     return fields
 

@@ -198,9 +198,18 @@ existing chest (a degenerate tree must render unchanged).
    nominal-basis test, on both the ratio and nominal bases — see `CANON.md` Part 8. Check left
    as written]. A new axis appears in the render, and every pre-existing branch holds its slot
    (Amendment 04 check 1).
-4. **2008 — the leg splits.** Over a 2007-12 → 2009-06 window, the `high_yield` segment tapers
-   hard negative while `treasuries` tapers positive. This is the deleveraging archetype and the
-   single most important thing this limb has to show; if it does not appear, the limb is wrong.
+4. **2008 — the leg splits.** [RESTRUCTURE note, `TASKS_TO_SECOND_LEG.md` Task 4, run on real
+   quarterly data: over 2007-Q4→2009-Q2, `treasuries` tapers hard positive (σ = +3.53) while
+   `bonds.abs` tapers hard negative (σ = −4.99) — **not** `corporate.high_yield`, which cannot
+   taper at all (σ = 0.0; five annual anchors, no quarterly split exists at any frequency, a
+   property of the SIFMA data, not a gap in sourcing). `agency_mbs` — government-guaranteed —
+   stays mildly positive (σ = +1.29), unlike the private-label ABS/MBS that actually collapsed.
+   This is the deleveraging archetype and the single most important thing this limb has to
+   show; it appears, on `bonds.abs`, not on the segment originally named here. See
+   `CANON.md` §5.4 for the full finding.] Over a 2007-12 → 2009-06 window, the `high_yield`
+   segment tapers hard negative while `treasuries` tapers positive. This is the deleveraging
+   archetype and the single most important thing this limb has to show; if it does not appear,
+   the limb is wrong.
 5. **Pre-1945.** The limb renders as one unsegmented chain, flagged, with no fabricated
    segments.
 6. **No double-count.** `bonds.treasuries` (public-held) is materially smaller than

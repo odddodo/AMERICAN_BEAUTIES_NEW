@@ -442,13 +442,64 @@ four-tier bug.
 
 **An all-`absent` limb still renders** — as a black scaffold. It never disappears.
 
-> **KNOWN DEFECT — `clamp` conflates two opposite conditions.** Clamp-*before* a series' first
-> observation (a data wall) and clamp-*after* its last (a stale feed) share one flag and one
-> tier. Both render **black**, which is honest — but at the segment's full computed width, on a
-> fabricated level. The colour says absent while the geometry asserts a real structural weight.
-> `head.eyes` holds its 1990 first observation backward 51 years at width 0.5666.
-> `bonds.treasuries` clamps backward 1945–69, producing a −59% reconciliation residual.
-> **This is the largest single correctness issue in the project.** See Part 8 step 2.
+> **FIXED — Part 8 step 2 (`clamp` no longer conflates two opposite conditions).**
+> Clamp-*before* a series' first observation (a data wall) and clamp-*after* its last (a stale
+> feed) used to share one flag and one tier. Both rendered **black**, which was honest as
+> colour — but at the segment's full computed width, on a fabricated level: the colour said
+> absent while the geometry asserted a real structural weight. `head.eyes` held its 1990 first
+> observation backward 51 years at width 0.5666; `bonds.treasuries` clamped backward 1945–69,
+> producing a −59% reconciliation residual. This was the largest single correctness issue in
+> the project.
+>
+> Fix: `lib/bodylib.py`'s `resolve_gated(series, t, reconstruct=None)` — the same
+> `min(series.keys())` guard `part_bonds_gh.py`'s own `immaterial` gate already used,
+> generalised so every part gets it. A query strictly before a series' own first observation
+> now returns `(None, "absent")` — zero geometry, honestly — unless a `reconstruct` series (a
+> second, real, sourced `{t: value}` series, never fabricated) covers that point, in which case
+> it returns that value flagged `reconstructed`. `clamp` is now **forward-only** (a stale feed
+> past the last observation; unchanged behaviour). Every part's `resolve_part()` calls
+> `resolve_gated` instead of `resolve` in its already-material path.
+>
+> **Head (frozen) is affected, deliberately, with Dominik's sign-off.** `head.eyes`/`crown`/
+> `neck` now render honestly `absent` (zero width) before their own first real observation,
+> instead of the old fabricated backward-clamp stub — a real, visible geometry change for
+> roughly 1919–1990 depending on the segment. This is the explicit head-unfreeze this section
+> asked for.
+>
+> **Bonds gets a real reconstruction for `treasuries`/`treasuries.nominal`.** Its own column
+> (FRED `FYGFDPUN`) starts 1970; `agency_debt`/`municipals`/`corporate.investment_grade` already
+> had real 1945 data, so treasuries was the one segment with a genuine 1945–69 gap.
+> `scripts/build_bonds_reconstruction.py` fetches FRED **`FYPUGDA188S`** ("Federal Debt Held by
+> the Public as Percent of GDP," 1939–present — the same quantity `treasuries.nominal`
+> measures, not a proxy) into `parts/bonds/part_bonds_reconstructed.csv`, wired as the optional
+> `csv_reconstructed` input on `part_bonds_gh.py`. Splice check at 1970 (the boundary): FRED's
+> own ratio reads 26.39 against this project's locally-computed 27.14 — a ~0.8pp basis
+> difference from separately-sourced GDP vintages, logged, not smoothed away. No other bonds
+> segment or head/chest segment has a reconstruction source yet; they get the honest `absent`
+> behaviour only.
+>
+> **A necessary side effect: `apply_render_limits` now renormalises `shares` before
+> water-filling.** Its docstring assumed the caller's raw per-segment thickness shares already
+> summed to 1.0 across the *present* set — true only because, before this fix, nothing was ever
+> genuinely absent while siblings stayed present. `part_chest_gh.py`/`part_head_gh.py`'s own
+> thickness blocks compute raw shares over *every* segment, absent ones included (unlike
+> `part_bonds_gh.py`, which already self-filters) — so the moment a real absent/present split
+> could occur within one window (e.g. head.eyes absent while crown/jaw/neck are real), the raw
+> shares no longer summed to 1.0 among the present set alone. Renormalising once, at the engine
+> level, fixes this for every part uniformly. The root cause — three near-identical,
+> inconsistently-filtered thickness blocks — is Part 8's own next item; see the "next" list
+> below.
+>
+> **Also necessary: `shared/render_limits.csv`'s `t_max` raised to 1.00 for all three parts.**
+> The old ceilings (chest/bonds 0.45, head 0.40) were sized assuming enough segments are always
+> present to share the load. Post-fix, a legitimately low-arity year (head 1919–1952: jaw is
+> the *only* real segment; bonds ~1946–1969 without reconstruction wired: as few as 2) needs a
+> single segment able to occupy the full extent — `allocate_thickness` correctly *raises*
+> rather than silently squashing when `n × t_max < 1` (an explicit, asserted invariant,
+> `AMENDMENT_02_RENDER_LIMITS.md` §5 check 4), so the ceiling had to move, not the raise
+> behaviour. `w_max` was already 1.00; `t_max` now matches it. This does not change how thick
+> any segment renders in a normally-populated year — it only removes a ceiling that was
+> unreachable there anyway.
 
 ---
 
@@ -519,12 +570,25 @@ explosion.
 |---|---|
 | **Liquidity rally** | Head easing; shoulders widening and heart flaring; *all* limb tapers positive together, growth/crypto fingers flaring hardest. Everything rising at once implicates liquidity, not fundamentals. |
 | **Supply shock** | Commodity arm tapers hard positive **in isolation**; other limbs flat or negative; waist widening with a lag. An isolated limb move implicates the real economy. |
-| **Deleveraging / credit event** | The bond leg **splits**: Treasury taper positive (flight to quality) while the HY toe collapses. Equity arm negative, real-estate leg negative. Head easing hard and late. **This is the 2008 signature.** |
+| **Deleveraging / credit event** | The bond leg **splits**: Treasury taper positive (flight to quality) while a private credit segment collapses. Equity arm negative, real-estate leg negative. Head easing hard and late. **This is the 2008 signature.** |
 | **Bubble inflation** | One segment's *width* growing fast against its own history while the rest of the body is unremarkable. |
 | **Bubble burst** | That segment's taper collapses while its width shrinks; labour narrows with a lag; head eases in response. Note the sequence: the limb moves first, the chest follows. |
 | **Stagflation** | Waist wide, labour narrowing, commodity arm wide, bond leg taper negative. Fever with weakness. |
 | **Debasement** | Gold, crypto and equities flaring together while shoulders widen — a nominal rise, not a real one. Check whether the real-rate head segment is negative. |
 | **Administered prices** | A segment near-zero variance while neighbours are volatile — diagnostically, the heart flares wide while the waist stays narrow and flat. The giveaway is that the two segments *contradict* each other: money growth near 13% with inflation falling is not a real disinflation. Expect violent catch-up when the control ends. **A quiet segment surrounded by loud ones is suspicious, not reassuring.** |
+
+> **The 2008 leg-split check, run on real data (`TASKS_TO_SECOND_LEG.md` Task 4).** The bond
+> leg genuinely splits across 2007-Q4→2009-Q2 (`bl.sigma`, quarterly data): treasuries tapers
+> hard positive (σ = +3.53, flight to quality) while `bonds.abs` — asset-backed/structured
+> finance, not `corporate.high_yield` — tapers hard negative (σ = −4.99). This is **not** the
+> row above's original wording. `corporate.high_yield` cannot taper at all (σ = 0.0, five
+> annual anchors, no quarterly split exists at any frequency — SIFMA splits IG/HY for
+> issuance and trading only, never outstanding) and never will without a new data source; the
+> "HY toe collapses" framing described a quantity (market value/spread stress) this volume-only
+> measure cannot show. `bonds.agency_mbs` — government-guaranteed, unlike private-label
+> MBS/ABS — stays mildly *positive* (σ = +1.29): insulated by the implicit federal backstop
+> while private structured credit is where 2008's stress actually shows up in outstanding
+> volume. The decisive check (`PART_BONDS.md` §8 check 4) now passes on this basis.
 
 ## 5.5 Guardrails
 
@@ -772,43 +836,58 @@ Bonds completed a structural rebuild (sessions B3a/B3b): parent nodes restored, 
 wired into the emit contract, births derived from materiality, relations derived from data on
 nominal levels, parent ≥ children enforced, `derived` and `immaterial` flag states added.
 
+**`TASKS_TO_SECOND_LEG.md` (this session) closed the route below through step 4**: the clamp
+conflation is fixed, domains recomputed with real reconstructed pre-record levels, quarterly
+2008 data pulled and wired, the engine deduplicated. `validate.py`: 233 PASS, 0 FAIL, 9 GAP.
+Bonds has now passed its 2008 acceptance check (`RECIPE.md` §0's first gate) and the engine is
+verified single (§0's second gate) — **both of `RECIPE.md` §0's gates for starting real estate
+are met.** Step 5 (Rhino render) is what remains before real estate.
+
 ## Open items
 
 | Item | Where |
 |---|---|
 | `MIN_OBS = 24` unreachable for annual data — **thickness dead outside the head** | 2.6 |
-| `clamp` conflates data wall with stale feed — **largest correctness issue** | 4.2 |
+| ~~`clamp` conflates data wall with stale feed~~ — **FIXED**, `resolve_gated` + real `reconstructed` sourcing for bonds.treasuries | 4.2 |
 | `relation` decorative, not wired to topology | 6.1 |
-| `part_bonds_monthly.csv` missing — **blocks the 2008 gate** | step 3 below |
+| ~~`part_bonds_monthly.csv` missing~~ — **FIXED**, quarterly 2007-Q1→2009-Q4, `build_bonds_quarterly.py` (Task 2). The 2008 gate now **passes** — see §5.4's finding | step 3 below |
 | `abs.clo`, `agency_mbs.private_label_mbs` absent — no clean source | the latter is likely the 1979–90 under-sum (5–8.6%) and is what tore in 2008 |
 | 2001–2010 over-sums up to +10.2% | probable private-label double-count between `agency_mbs` and `abs` |
 | `bonds.abs` reads `seg_abs_auto_card` | documented proxy; no `seg_abs_total` exists |
-| Aggregates have no domains, wild sigma | 6.5 |
-| Chest still uses five hand-tuned `taper_sens` values | migrate to frozen domains + z-scored sigma **deliberately**, verifying against 1928/1934/1980/2008 |
-| `domains.csv` frozen over clamped plateaus | needs deliberate unfreeze after the clamp fix |
+| ~~Aggregates have no domains, wild sigma~~ — **FIXED**, real rows for `bonds.treasuries`/`corporate`/`abs` | 6.5 |
+| ~~Chest still uses five hand-tuned `taper_sens` values~~ — **stale**: `part_chest_gh.py` already resolves through frozen `domains.csv` + `bl.sigma_lookup`'s window-matched sigma table, same engine as head/bonds, one shared `TAPER_GAIN`. Verified directly against 1928/1934/1980/2008 (`TASKS_TO_SECOND_LEG.md` Task 1.3) — 1928 reads full employment (labor 96.7), 1934 the Depression trough (labor 79.7, ~23.7% unemployment), both directionally correct. No migration needed; this line predated the actual code. | — |
+| `domains.csv` recomputed for the reconstructed segments (Task 1.1) — **DONE**; still frozen elsewhere, per I12 | — |
 
 ## The route
 
 **1. Adopt this file.** Verify `PART_BONDS.md` §4/§5/§6 no longer contradict 6.1.
 
-**2. Clamp-before-first-observation — body-wide.** The fix **already exists in the repo on the
-wrong path**: B3a gated the `immaterial`/`absent` decision on `min(series.keys())` rather than
-trusting the resolve flag. Apply the same guard to the normal resolve path.
+**2. Clamp-before-first-observation — body-wide. DONE (`TASKS_TO_SECOND_LEG.md` Step 2).**
+`bl.resolve_gated` applies the same `min(series.keys())` guard B3a's `immaterial` gate already
+used, generalised to every part's normal resolve path. `clamp` is forward-only now; a
+pre-first-observation query is `absent`, or `reconstructed` where a real sourced series (bonds
+treasuries only, so far, via FRED `FYPUGDA188S`) covers the gap. Done with the explicit head
+unfreeze this step names — head.eyes/crown/neck now render honestly absent pre-record instead
+of a fabricated backward-clamp stub. Unblocks the `domains.csv` recompute (Task 1, next).
 
-**Do this before real estate.** Real estate's one new problem is low-frequency/REIT-proxy data —
-exactly the sparse, short-history shape that clamps backward. Building on the current resolver
-hides the new limb's walls from day one. Requires an explicit **head unfreeze**. Unblocks the
-`domains.csv` recompute.
+**3. The 2008 check — the actual gate. DONE (`TASKS_TO_SECOND_LEG.md` Task 2/4).** Quarterly
+data fetched into `parts/bonds/part_bonds_monthly.csv` (five of six FRED series were already
+natively quarterly under their existing IDs; only `municipals`/`agency_debt` needed a real
+counterpart ID, `SLGMSOQ027S`/`GSEIL`). Run: it **passes**, but not as originally worded — see
+§5.4's finding. `treasuries` tapers hard positive (σ = +3.53); `bonds.abs` tapers hard negative
+(σ = −4.99), not `corporate.high_yield`, which still cannot taper (σ = 0.0, confirmed unchanged
+by the quarterly pull — no split exists at any frequency, a property of the SIFMA data).
 
-**3. The 2008 check — the actual gate.** Fetch quarterly Z.1 + SIFMA for 2007-12 → 2009-06 into
-`parts/bonds/part_bonds_monthly.csv`. Then run it: `high_yield` tapers hard negative while
-`treasuries` tapers positive. `corporate.high_yield` has five annual observations and `sigma = 0`
-— it cannot taper until intra-gap data exists.
-
-**4. Verify the `bodylib.py` gate.** All parts through one engine, no special cases. Assert it.
+**4. Verify the `bodylib.py` gate. DONE (Task 5).** One `bl.allocate_thin_shares` (thickness)
+and one `bl.segment_series` (monthly override) now used by all three parts; three near-identical
+per-part copies deleted. A source-text gate in `validate.py` fails loudly if a future part
+reimplements either instead of calling `bodylib`. Full 1920–2024 sweep, all three parts: no
+exception, thickness sums exactly 1.0 wherever present, exactly 0.0 where absent.
 
 **5. Freeze the baseline.** Re-render the eleven check years (1939, 1944, 1946, 1956, 1965, 1972,
-1983, 1987, 2000, 2015, 2021) with `tier` and a real `data_frac` → `checks/baseline/`.
+1983, 1987, 2000, 2015, 2021) with `tier` and a real `data_frac` → `checks/baseline/`. Still
+Dominik's step — needs Rhino/Grasshopper; `validate.py` and `export_flags.py` are green and the
+text-only eleven-year export is current, but no image has been rendered.
 
 **6. Then real estate.** See `RECIPE.md`. Fresh session carrying only this file, `RECIPE.md` and
 `PART_BONDS.md`.

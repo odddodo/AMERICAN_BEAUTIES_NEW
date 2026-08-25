@@ -1,5 +1,10 @@
 *.bak
 *.bak_*
+# Exceptions: NOT editor backups -- required fixtures scripts/validate.py's B3a/B3b
+# regression sentinels read directly (a snapshot of taxonomy_bonds.csv from before each
+# session's own changes, so the check can diff against it). Keep tracked.
+!parts/bonds/taxonomy_bonds.csv.bak
+!parts/bonds/taxonomy_bonds.csv.bak_b3b
 __pycache__/
 *.pyc
 *.pyo

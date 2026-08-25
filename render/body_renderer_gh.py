@@ -163,7 +163,7 @@ GHPython-compatible: no f-strings, no walrus operator.
 """
 import sys
 
-_LIB = r"C:\Users\dodo\Documents\WIEDENSKI\WORK\OWN\AMERICAN_BEAUTIES\market-body\lib"
+_LIB = r"C:\Users\dodo\Documents\WIEDENSKI\WORK\OWN\AMERICAN_BEAUTIES\01_RESTRUCTURE\lib"
 if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
 if "render3d" in sys.modules:

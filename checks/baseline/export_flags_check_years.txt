@@ -1,9 +1,9 @@
 === 1939 ===  window[1938.0,1939.0] annual
 head        data_frac 0.25
-  head.crown               0.8000    clamp,thin absent
-  head.eyes                23.3473   clamp,thin absent
+  head.crown               —         absent,thin absent
+  head.eyes                —         absent,thin absent
   head.jaw                 2.1100    data       sourced
-  head.neck                0.6400    clamp,thin absent
+  head.neck                —         absent,thin absent
 chest       data_frac 1.00
   chest.labor              82.8000   data,thin  sourced
   chest.shoulders          61.5596   sparse,thin estimated
@@ -24,10 +24,10 @@ bonds       data_frac 0.00
 
 === 1944 ===  window[1943.0,1944.0] annual
 head        data_frac 0.25
-  head.crown               0.8000    clamp,thin absent
-  head.eyes                23.3473   clamp,thin absent
+  head.crown               —         absent,thin absent
+  head.eyes                —         absent,thin absent
   head.jaw                 1.0400    data       sourced
-  head.neck                0.6400    clamp,thin absent
+  head.neck                —         absent,thin absent
 chest       data_frac 1.00
   chest.labor              98.8000   data,thin  sourced
   chest.shoulders          60.4322   sparse,thin estimated
@@ -48,18 +48,18 @@ bonds       data_frac 0.00
 
 === 1946 ===  window[1945.0,1946.0] annual
 head        data_frac 0.25
-  head.crown               0.8000    clamp,thin absent
-  head.eyes                23.3473   clamp,thin absent
+  head.crown               —         absent,thin absent
+  head.eyes                —         absent,thin absent
   head.jaw                 0.4700    data       sourced
-  head.neck                0.6400    clamp,thin absent
+  head.neck                —         absent,thin absent
 chest       data_frac 1.00
   chest.labor              96.1000   data,thin  sourced
   chest.shoulders          59.9812   sparse,thin estimated
   chest.heart              18.6510   sparse,thin estimated
   chest.waist              18.1000   data,thin  sourced
   chest.hips               117.9820  data,thin  sourced
-bonds       data_frac 0.20
-  bonds.treasuries.nominal 27.1428   clamp,thin absent
+bonds       data_frac 0.30
+  bonds.treasuries.nominal 106.3133  reconstructed,thin reconstructed
   bonds.treasuries.tips    —         absent     absent
   bonds.agency_debt        0.5123    data,immaterial absent
   bonds.municipals         5.3504    data,thin  sourced
@@ -73,7 +73,7 @@ bonds       data_frac 0.20
 === 1956 ===  window[1955.0,1956.0] annual
 head        data_frac 0.75
   head.crown               2.4500    data,thin  sourced
-  head.eyes                23.3473   clamp,thin absent
+  head.eyes                —         absent,thin absent
   head.jaw                 0.4900    data       sourced
   head.neck                0.4900    data       sourced
 chest       data_frac 1.00
@@ -82,8 +82,8 @@ chest       data_frac 1.00
   chest.heart              8.8310    sparse,thin estimated
   chest.waist              3.0000    data,thin  sourced
   chest.hips               60.8020   data,thin  sourced
-bonds       data_frac 0.20
-  bonds.treasuries.nominal 27.1428   clamp,thin absent
+bonds       data_frac 0.30
+  bonds.treasuries.nominal 49.4489   reconstructed,thin reconstructed
   bonds.treasuries.tips    —         absent     absent
   bonds.agency_debt        0.8483    data,immaterial absent
   bonds.municipals         11.1051   data,thin  sourced
@@ -97,7 +97,7 @@ bonds       data_frac 0.20
 === 1965 ===  window[1964.0,1965.0] annual
 head        data_frac 0.75
   head.crown               3.9000    data       sourced
-  head.eyes                23.3473   clamp,thin absent
+  head.eyes                —         absent,thin absent
   head.jaw                 0.3700    data       sourced
   head.neck                0.3800    data       sourced
 chest       data_frac 1.00
@@ -106,8 +106,8 @@ chest       data_frac 1.00
   chest.heart              8.1230    data,thin  sourced
   chest.waist              1.9000    data,thin  sourced
   chest.hips               42.7220   data,thin  sourced
-bonds       data_frac 0.30
-  bonds.treasuries.nominal 27.1428   clamp,thin absent
+bonds       data_frac 0.40
+  bonds.treasuries.nominal 35.1346   reconstructed,thin reconstructed
   bonds.treasuries.tips    —         absent     absent
   bonds.agency_debt        1.9113    data,thin  sourced
   bonds.municipals         13.5306   data,thin  sourced
@@ -121,7 +121,7 @@ bonds       data_frac 0.30
 === 1972 ===  window[1971.0,1972.0] annual
 head        data_frac 0.75
   head.crown               3.5100    data       sourced
-  head.eyes                23.3473   clamp,thin absent
+  head.eyes                —         absent,thin absent
   head.jaw                 1.0400    data       sourced
   head.neck                2.5700    data       sourced
 chest       data_frac 1.00
@@ -145,7 +145,7 @@ bonds       data_frac 0.40
 === 1983 ===  window[1982.0,1983.0] annual
 head        data_frac 0.75
   head.crown               8.6800    data       sourced
-  head.eyes                23.3473   clamp,thin absent
+  head.eyes                —         absent,thin absent
   head.jaw                 2.1500    data       sourced
   head.neck                2.6000    data       sourced
 chest       data_frac 1.00
@@ -169,7 +169,7 @@ bonds       data_frac 0.60
 === 1987 ===  window[1986.0,1987.0] annual
 head        data_frac 0.75
   head.crown               6.4300    data       sourced
-  head.eyes                23.3473   clamp,thin absent
+  head.eyes                —         absent,thin absent
   head.jaw                 1.3600    data       sourced
   head.neck                1.6500    data       sourced
 chest       data_frac 1.00
@@ -203,7 +203,7 @@ chest       data_frac 1.00
   chest.waist              3.4000    data,thin  sourced
   chest.hips               55.3450   data,thin  sourced
 bonds       data_frac 0.70
-  bonds.treasuries.nominal 40.7611   sparse,thin estimated
+  bonds.treasuries.nominal 32.4687   derived,thin estimated
   bonds.treasuries.tips    0.8276    sparse,immaterial absent
   bonds.agency_debt        17.8152   data,thin  sourced
   bonds.municipals         11.5980   data,thin  sourced

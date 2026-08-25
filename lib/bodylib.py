@@ -49,6 +49,22 @@ def blocks(series, gap=0.5):
     return out
 
 
+def segment_series(key, start, end, data, mdata):
+    """-> (series, is_monthly). TASKS_TO_SECOND_LEG.md Task 3: hoisted from
+    part_chest_gh.py's own `_segment_series` (Task E precedent) so bonds gets the same
+    monthly-event-window override instead of a second, drifting copy -- RECIPE.md Sec 0
+    /I2's "one engine, no per-part special cases." Prefers a monthly block (from `mdata`,
+    e.g. part_bonds_monthly.csv's quarterly rows) over the annual `data` series when BOTH
+    `start` and `end` fall inside the same contiguous block; otherwise the annual
+    series."""
+    if mdata is not None:
+        for lo, hi in blocks(mdata[key]):
+            if lo <= start <= hi and lo <= end <= hi:
+                sub = dict((k, v) for k, v in mdata[key].items() if lo <= k <= hi)
+                return sub, True
+    return data[key], False
+
+
 FRESH_WINDOW = 2.0   # AMENDMENT_06_PALETTE_CONFIDENCE.md Sec 2: a 'data' point within this
                       # many years of the series' OWN latest point is real and sourced, but
                       # at the unsettled edge of the record (many macro series revise their
@@ -81,6 +97,41 @@ def resolve(series, t, fresh_window=FRESH_WINDOW):
     hi = min(k for k in ts if k > t)
     frac = (t - lo) / (hi - lo)
     return series[lo] + frac * (series[hi] - series[lo]), ("interp" if (hi - lo) <= 2 else "sparse")
+
+
+def resolve_gated(series, t, reconstruct=None, fresh_window=FRESH_WINDOW):
+    """-> (value, flag). CANON.md Part 8 step 2 / Sec 4.2's clamp-conflation fix: `resolve()`
+    treats a query before a series' own first observation identically to one past its last --
+    both return `clamp`, both render `absent`-tier black -- but a backward clamp does NOT skip
+    geometry (bl.apply_render_limits only excludes absent/immaterial/aggregate, not clamp), so
+    it renders a full-width stub at a fabricated level (the series' own first real value, held
+    backward), mislabeled as sourced-adjacent. Confirmed concretely: head.eyes at 1939 rendered
+    width 0.5666 -- its 1990 value, held backward 51 years.
+
+    This function is the SAME guard part_bonds_gh.py's own 'immaterial' gate already used
+    (`end >= min(series.keys())`), generalised here so every part gets it, not just bonds.
+    `clamp` keeps its name but is now forward-only (TASKS_TO_SECOND_LEG.md's own explicit
+    decision, not a rename to a new flag) -- interior and forward-past-the-last-observation
+    behaviour is untouched, delegated straight to resolve().
+
+    `reconstruct`: optional second {t: value} series of REAL, sourced pre-record levels (e.g.
+    bonds.treasuries.nominal 1945-69 from FRED FYPUGDA188S, spliced against the series' own
+    1970 start) -- never invented. If `t` is before the main series' first observation AND
+    `reconstruct` covers that point (interpolated within `reconstruct` via the same resolve()
+    machinery), returns that value flagged 'reconstructed'. Otherwise a pre-record query
+    returns (None, 'absent') -- honest, not a fabricated clamp -- matching a segment's own
+    birth gate ("doesn't exist yet" rather than "clamped to the first value")."""
+    if not series:
+        if reconstruct:
+            return resolve(reconstruct, t, fresh_window)
+        return None, "absent"
+    first = min(series.keys())
+    if t < first:
+        if reconstruct and t >= min(reconstruct.keys()):
+            v, _ = resolve(reconstruct, t, fresh_window)
+            return v, "reconstructed"
+        return None, "absent"
+    return resolve(series, t, fresh_window)
 
 
 def window(t, events, w_min=3.0, w_max=13.0, w_k=0.6):
@@ -335,6 +386,39 @@ def allocate_thickness(shares, t_min, t_max, total=1.0):
     return t
 
 
+def allocate_thin_shares(vols, thin, present, min_t):
+    """-> {seg: raw_thickness_share} for every seg in `present`, summing to 1.0.
+    TASKS_TO_SECOND_LEG.md Task 5.1: hoisted out of THREE near-identical per-part copies
+    (part_chest_gh.py, part_head_gh.py, part_bonds_gh.py's own resolve_part blocks) --
+    the duplication that caused two of them (chest, head) to get it wrong (no
+    present-filter, so an absent segment's own floor share silently ate into what its
+    present siblings should have gotten -- Step 2's engine-level renormalisation in
+    apply_render_limits patched the SYMPTOM; this is the root-cause fix) while bonds got
+    it right. One copy, called by all three -- RECIPE.md Sec 0 / MARKET_BODY.md Sec 2.5.
+
+    `vols`: {seg: raw trailing volatility}, ANY segment, present or not (indexed, not
+    filtered, by the caller). `thin`: {seg: bool}, `n_obs < MIN_OBS` for that segment.
+    `present`: the caller's own already-filtered list (present-and-material, not
+    absent/immaterial/aggregate -- callers differ on exactly what "present" excludes, so
+    this function trusts the list rather than re-deriving it from flags it has no access
+    to). `min_t`: the floor a 'thin' segment gets instead of a volatility-proportional
+    share.
+
+    A segment not in `present` gets no entry here -- the caller sets its own thickness to
+    0.0 separately (bl.apply_render_limits already does this for its own absent/aggregate
+    list; this function only ever computes shares for the segments that will actually
+    render)."""
+    if not present:
+        return {}
+    valid_vols = dict((s, vols[s]) for s in present if not thin.get(s))
+    sv = sum(valid_vols.values())
+    if not valid_vols or sv <= 0:
+        return dict((s, 1.0 / len(present)) for s in present)
+    n_thin = len(present) - len(valid_vols)
+    remaining = max(0.0, 1.0 - min_t * n_thin)
+    return dict((s, min_t if thin.get(s) else remaining * (vols[s] / sv)) for s in present)
+
+
 def load_render_limits(path):
     """shared/render_limits.csv -> {(part, strip_bool): (w_min, w_max, t_min, t_max)}
     (AMENDMENT_02_RENDER_LIMITS.md Sec 4). `strip_bool` selects the raised-floor row set
@@ -395,7 +479,23 @@ def apply_render_limits(fields, segments, w_min, w_max, t_min, t_max):
         fields[seg]["bottom"] = 0.0
 
     if present:
+        # TASKS_TO_SECOND_LEG.md Step 2: renormalise BEFORE water-filling, defensively --
+        # allocate_thickness's own docstring assumes `shares` already sum to `total`, which
+        # held for every caller only because every segment was always "present" (the
+        # clamp-before-first-observation bug kept nothing genuinely absent). Now that
+        # resolve_gated can legitimately drop a segment to 'absent' while its siblings stay
+        # present (e.g. head.eyes pre-1990 while crown/jaw/neck are real), a part's own raw
+        # per-segment thickness share (computed over ALL segments, absent ones included --
+        # chest/head's own resolve_part blocks do this; bonds already self-filters) no
+        # longer sums to 1.0 across just `present`. Renormalising here, once, at the engine
+        # level, fixes the symptom for every part uniformly -- the root cause (three
+        # near-identical, inconsistently-filtered thickness blocks) is Task 5's own dedup.
         shares = [fields[seg]["thickness"] for seg in present]
+        ssum = sum(shares)
+        if ssum > 0:
+            shares = [s / ssum for s in shares]
+        else:
+            shares = [1.0 / len(present)] * len(present)
         allocated = allocate_thickness(shares, t_min, t_max, total=1.0)
         for seg, t in zip(present, allocated):
             fields[seg]["thickness"] = t

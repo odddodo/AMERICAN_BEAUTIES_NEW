@@ -27,6 +27,19 @@ INPUTS (add on the component, matching names & types)
     render_limits str     full path to shared/render_limits.csv (required, Item access)
     taxonomy      str     full path to parts/bonds/taxonomy_bonds.csv (required, Item
                           access) -- key,parent,relation,birth,slot,depth (I18)
+    csv_reconstructed str full path to parts/bonds/part_bonds_reconstructed.csv (optional,
+                          Item access) -- CANON.md Part 8 step 2: real, sourced pre-record
+                          levels (RECON_COL) for segments whose own column starts after
+                          the limb's overall data start (bonds.treasuries: FRED
+                          FYPUGDA188S, 1945-69). Omit to leave those years honestly
+                          'absent' instead.
+    csv_monthly   str     full path to parts/bonds/part_bonds_monthly.csv (optional, Item
+                          access) -- TASKS_TO_SECOND_LEG.md Task 3: quarterly rows
+                          (2007-Q1 .. 2009-Q4, build_bonds_quarterly.py) override the
+                          annual series when a window falls entirely inside them, same
+                          mechanism part_chest_gh.py already used (bl.segment_series,
+                          hoisted here so both parts call one copy). Omit to resolve
+                          annual-only, exactly as before this input existed.
     events        str     full path to shared/events.csv (reserved, see part_chest_gh.py)
     strip_n       int     default 1. See part_chest_gh.py -- same window-guidance and
                           strip mechanism, applied per Amendment 04 topology too.
@@ -35,7 +48,10 @@ OUTPUTS
     keys       list of str    '<part>.<segment>.<field>', canonical order (Sec 2.2)
     values     list of float  parallel to keys
     flags      list of str    one per segment, comma-joined: data|interp|sparse|clamp,
-                              plus 'absent' (no data source at all, at or before this
+                              plus 'reconstructed' (CANON.md Part 8 step 2: a real,
+                              sourced pre-record level from RECON_COL/csv_reconstructed,
+                              never a fabricated backward clamp -- bonds.treasuries only,
+                              currently), 'absent' (no data source at all, at or before this
                               window), 'immaterial' (real data exists, but the window
                               ends before the segment's computed/asserted `birth` --
                               TASKS_BONDS_STRUCTURAL.md Task 3, e.g. seg_agency_mbs has
@@ -96,7 +112,7 @@ this component is pure Python, same as chest/head.
 import sys
 import json as _json
 
-_LIB = r"C:\Users\dodo\Documents\WIEDENSKI\WORK\OWN\AMERICAN_BEAUTIES\market-body\lib"
+_LIB = r"C:\Users\dodo\Documents\WIEDENSKI\WORK\OWN\AMERICAN_BEAUTIES\01_RESTRUCTURE\lib"
 if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
 if "bodylib" in sys.modules:
@@ -138,6 +154,12 @@ SEG_COL = {
     "abs": "seg_abs_auto_card",
     "abs.auto_card": "seg_abs_auto_card", "abs.clo": "seg_abs_clo",
 }
+
+# CANON.md Part 8 step 2: segments with a REAL, sourced pre-record reconstruction (never a
+# fabricated backward clamp -- see scripts/build_bonds_reconstruction.py). Only treasuries
+# has one: its own column starts 1970; FRED FYPUGDA188S covers 1945-69 at the same quantity
+# (public-held debt / GDP). Column names match part_bonds_reconstructed.csv.
+RECON_COL = {"treasuries": "seg_treasuries_total", "treasuries.nominal": "seg_treasuries_nominal"}
 
 # Aggregate nodes whose SEG_COL is a documented PROXY for a column that doesn't exist
 # (as opposed to genuinely being the segment's own real aggregate total) -- always
@@ -290,8 +312,18 @@ def _parent_child_overrides(data, taxonomy, year):
     return overrides
 
 
-def resolve_part(start, end, csv_path, domains, sigma_table, taxonomy):
+def resolve_part(start, end, csv_path, domains, sigma_table, taxonomy, csv_reconstructed=None,
+                  csv_monthly_path=None):
     data = bl.load_series(csv_path, list(SEG_COL.values()))
+    # TASKS_TO_SECOND_LEG.md Task 3: same monthly-event-window override chest already
+    # used (bl.segment_series, hoisted from part_chest_gh.py's own former
+    # _segment_series -- one engine, RECIPE.md Sec 0). None when csv_monthly_path isn't
+    # wired, matching chest's own optional-input pattern exactly.
+    mdata = bl.load_series(csv_monthly_path, list(SEG_COL.values())) if csv_monthly_path else None
+    # CANON.md Part 8 step 2: real, sourced pre-record levels for the segments in RECON_COL
+    # (see build_bonds_reconstruction.py) -- {} when csv_reconstructed isn't wired, so
+    # bl.resolve_gated falls back to its honest 'absent' behaviour, never a fabricated one.
+    recon_data = bl.load_series(csv_reconstructed, list(RECON_COL.values())) if csv_reconstructed else {}
     # TASKS_BONDS_B3b.md Task F2: computed once per window, at both ends -- `end` decides
     # this window's level/flag, `start` feeds the same correction into the change/taper
     # computation below, so a derived segment's own sigma isn't comparing a corrected
@@ -319,7 +351,7 @@ def resolve_part(start, end, csv_path, domains, sigma_table, taxonomy):
 
         key = SEG_COL[seg]
         mode = CHANGE_MODE.get(seg, "ratio")
-        series = data[key]
+        series, monthly = bl.segment_series(key, start, end, data, mdata)
 
         # No data source at all (never material, e.g. private_label_mbs/abs.clo): always
         # absent, independent of the window -- stable arity, no fabricated width.
@@ -340,15 +372,13 @@ def resolve_part(start, end, csv_path, domains, sigma_table, taxonomy):
             # reader (or the storytelling protocol, I17) is never told a real, measured
             # segment simply didn't exist.
             #
-            # Deliberately NOT just "bl.resolve(series, end) returns non-None" -- bl.
-            # resolve clamps BACKWARD before a series' first point exactly the same way
-            # it clamps forward after the last one (the documented, out-of-scope-for-this
-            # -pass "clamp conflates two opposite conditions" issue). Trusting that here
-            # would read e.g. bonds.agency_debt at 1930 (series starts 1945) as
-            # 'immaterial' off a fabricated backward hold, when there is genuinely no
-            # data that far back. Gate on the series' own real first year instead.
-            has_real_data = bool(series) and end >= min(series.keys())
-            v_end, resolve_flag = bl.resolve(series, end) if has_real_data else (None, "none")
+            # CANON.md Part 8 step 2: bl.resolve_gated (not bl.resolve) already gates on
+            # the series' own real first year -- a query before it returns (None,
+            # 'absent') rather than a fabricated backward clamp, so bonds.agency_debt at
+            # 1930 (series starts 1945) reads genuinely absent, not clamp-held-immaterial.
+            # No reconstruction source for any bonds segment's pre-birth column start
+            # (RECON only covers the post-birth treasuries path below).
+            v_end, resolve_flag = bl.resolve_gated(series, end)
             if v_end is None:
                 fields[seg] = dict(topo, level=None, sigma=0.0, top=0.0, bottom=0.0,
                                     thickness=0.0, flag="absent", width=0.0, volatility=0.0)
@@ -358,7 +388,10 @@ def resolve_part(start, end, csv_path, domains, sigma_table, taxonomy):
                 domain = domains.get(PART + "." + seg, DEFAULT_DOMAIN)
                 w = bl.normalise(v_end, domain)
                 w = 0.0 if w is None else w
-                vol, n_obs = bl.trailing_volatility(series, end, TRAIL_YEARS)
+                # I13-C: thickness is a property of the era, not the slice being viewed
+                # -- always from the annual series' own fixed trailing period, even
+                # inside a monthly-override block (chest's own established precedent).
+                vol, n_obs = bl.trailing_volatility(data[key], end, TRAIL_YEARS)
                 vols[seg] = vol
                 thin[seg] = True
                 fields[seg] = dict(topo, level=v_end, sigma=0.0, top=0.0, bottom=0.0,
@@ -366,8 +399,13 @@ def resolve_part(start, end, csv_path, domains, sigma_table, taxonomy):
                                     width=round(w, 4), volatility=round(vol, 4))
             continue
 
-        v_end, flag = bl.resolve(series, end)
-        v_start, _ = bl.resolve(series, start)
+        # CANON.md Part 8 step 2: resolve_gated, not resolve() -- a query before this
+        # segment's own first observation is 'reconstructed' (a real, sourced level, see
+        # RECON_COL/build_bonds_reconstruction.py) where one exists, else honestly
+        # 'absent', never a fabricated backward clamp.
+        recon = recon_data.get(RECON_COL[seg]) if seg in RECON_COL else None
+        v_end, flag = bl.resolve_gated(series, end, reconstruct=recon)
+        v_start, _ = bl.resolve_gated(series, start, reconstruct=recon)
         # TASKS_BONDS_B3b.md Task F2: an aggregate's own level can never be smaller than
         # its live children's sum (F1); where that breaks because THIS child (not its
         # sibling) is the unreliable one, its resolved level/flag are replaced by an
@@ -383,7 +421,10 @@ def resolve_part(start, end, csv_path, domains, sigma_table, taxonomy):
         mu, sigma_stat, approx = bl.sigma_lookup(sigma_table, PART + "." + seg, end - start)
         sigma = 0.0 if sigma_stat == 0 else (change - mu) / sigma_stat
 
-        vol, n_obs = bl.trailing_volatility(series, end, TRAIL_YEARS)
+        # I13-C: thickness is a property of the era, not the slice being viewed -- always
+        # from the annual series' own fixed trailing period, even inside a monthly-
+        # override block (chest's own established precedent, Task 3).
+        vol, n_obs = bl.trailing_volatility(data[key], end, TRAIL_YEARS)
         vols[seg] = vol
         thin[seg] = n_obs < MIN_OBS
 
@@ -419,28 +460,19 @@ def resolve_part(start, end, csv_path, domains, sigma_table, taxonomy):
     # (non-zero) volatility would dilute the vols/sv share every genuinely-present
     # segment gets below, and bl.apply_render_limits (called later, in run()) would then
     # read an already-wrong set of raw shares for the segments it DOES treat as present.
+    # TASKS_TO_SECOND_LEG.md Task 5.1: one shared allocator (bl.allocate_thin_shares),
+    # not a local copy -- this block used to be bonds' own (already-correct) version;
+    # chest/head now call the same function with their own present-filter.
     present = [s for s in SEGMENTS if "absent" not in fields[s]["flag"] and
                "immaterial" not in fields[s]["flag"] and not fields[s]["aggregate"]]
-    valid_vols = dict((s, vols[s]) for s in present if not thin[s])
-    sv = sum(valid_vols.values())
-    if not present:
-        pass
-    elif not valid_vols or sv <= 0:
-        for seg in present:
-            fields[seg]["thickness"] = 1.0 / len(present)
-    else:
-        n_thin = len(present) - len(valid_vols)
-        remaining = max(0.0, 1.0 - MIN_T * n_thin)
-        for seg in present:
-            if thin[seg]:
-                fields[seg]["thickness"] = MIN_T
-            else:
-                fields[seg]["thickness"] = remaining * (vols[seg] / sv)
+    for seg, t in bl.allocate_thin_shares(vols, thin, present, MIN_T).items():
+        fields[seg]["thickness"] = t
 
     return fields
 
 
-def run(start, end, csv_path, domains_map, sigma_map, render_limits_map, taxonomy, strip_n=1):
+def run(start, end, csv_path, domains_map, sigma_map, render_limits_map, taxonomy, strip_n=1,
+        csv_reconstructed=None, csv_monthly_path=None):
     """Same orchestration pattern as part_chest_gh.py/part_head_gh.py's run() --
     window-guidance warning, optional strip_n, then the render-limits final transform
     (which now also handles absent/immaterial segments -- see bodylib.apply_render_limits).
@@ -460,7 +492,8 @@ def run(start, end, csv_path, domains_map, sigma_map, render_limits_map, taxonom
     warning = " | ".join(warn_parts)
 
     def one(s, e):
-        f = resolve_part(s, e, csv_path, domains_map, sigma_map, taxonomy)
+        f = resolve_part(s, e, csv_path, domains_map, sigma_map, taxonomy, csv_reconstructed,
+                          csv_monthly_path)
         bl.apply_render_limits(f, SEGMENTS, w_min, w_max, t_min, t_max)
         return f
 
@@ -519,6 +552,9 @@ if "start" in globals():
         render_limits_map = bl.load_render_limits(render_limits)
         taxonomy_map = load_taxonomy(taxonomy)
         _strip_n = strip_n if ("strip_n" in globals() and strip_n) else 1
+        _csv_reconstructed = csv_reconstructed if ("csv_reconstructed" in globals() and csv_reconstructed) else None
+        _csv_monthly_in = csv_monthly if ("csv_monthly" in globals() and csv_monthly) else None
         (keys, values, flags, segments, chain, index, parent_chain, slot, depth, relation,
          birth, parent_seg, json, warning, aggregate, part_scalars) = run(
-            start, end, csv, domains_map, sigma_map, render_limits_map, taxonomy_map, _strip_n)
+            start, end, csv, domains_map, sigma_map, render_limits_map, taxonomy_map, _strip_n,
+            _csv_reconstructed, _csv_monthly_in)

@@ -5,7 +5,7 @@
 import csv
 import os
 
-ROOT = r"C:\Users\dodo\Documents\WIEDENSKI\WORK\OWN\AMERICAN_BEAUTIES\market-body"
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CSV_PATH = os.path.join(ROOT, "parts", "bonds", "part_bonds.csv")
 
 # {column: set(years to blank)} -- literal 0.0 cells that mean "not measured", not "measured

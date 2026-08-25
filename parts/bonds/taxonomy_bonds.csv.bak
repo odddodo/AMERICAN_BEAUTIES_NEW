@@ -1,0 +1,14 @@
+key,parent,relation,birth,slot,depth,aggregate
+bonds.treasuries,bonds,subdivision,1945,,0,1
+bonds.treasuries.nominal,bonds.treasuries,subdivision,1945,,0,0
+bonds.treasuries.tips,bonds.treasuries.nominal,subdivision,1997,,0,0
+bonds.agency_debt,bonds,subdivision,1959,,0,0
+bonds.municipals,bonds,subdivision,1945,,0,0
+bonds.corporate,bonds,subdivision,1945,,0,1
+bonds.corporate.investment_grade,bonds.corporate,subdivision,1945,,0,0
+bonds.corporate.high_yield,bonds.corporate.investment_grade,ambiguous,1983,6,1,0
+bonds.agency_mbs,bonds,branch,1973,0,1,0
+bonds.agency_mbs.private_label_mbs,bonds.agency_mbs,branch,,,2,0
+bonds.abs,bonds,branch,1987,3,1,1
+bonds.abs.auto_card,bonds.abs,subdivision,1987,,1,0
+bonds.abs.clo,bonds.abs.auto_card,subdivision,,,1,0

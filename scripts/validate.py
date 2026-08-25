@@ -5,7 +5,7 @@
 import sys
 import os
 
-ROOT = r"C:\Users\dodo\Documents\WIEDENSKI\WORK\OWN\AMERICAN_BEAUTIES\market-body"
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "lib"))
 sys.path.insert(0, os.path.join(ROOT, "parts", "chest"))
 sys.path.insert(0, os.path.join(ROOT, "parts", "head"))
@@ -1102,8 +1102,18 @@ def amendment06_palette_confidence():
     head_csv = os.path.join(ROOT, "parts", "head", "part_head.csv")
     f1948 = head.resolve_part(1947.5, 1948.0, head_csv, domains, sigma_table)
     check("pre-1953 head: jaw is 'data' (solid red) at 1948", f1948["jaw"]["flag"] == "data")
-    check("pre-1953 head: crown/eyes/neck are all pre-birth (clamp) at 1948 -- render black",
-          all("clamp" in f1948[s]["flag"] for s in ("crown", "eyes", "neck")))
+    # TASKS_TO_SECOND_LEG.md Step 2 / CANON.md Part 8 step 2: 'clamp' -> 'absent'. Before
+    # this session, a query before a segment's own first observation fabricated a backward
+    # clamp (rendered black, same as absent, but at a real non-zero width and mislabeled as
+    # sourced-adjacent -- CANON.md Sec 4.2's own named defect, with head.eyes/crown/neck as
+    # the worked example). bl.resolve_gated now returns 'absent' there instead ('clamp' is
+    # forward-only). Still renders black (same tier), but honestly zero-width, not a
+    # fabricated stub -- the assertion is updated to match what the fix deliberately does,
+    # not loosened to tolerate an unrelated result.
+    check("pre-1953 head: crown/eyes/neck are all pre-birth ('absent', not the old "
+          "fabricated 'clamp') at 1948 -- render black",
+          all("absent" in f1948[s]["flag"] and "clamp" not in f1948[s]["flag"]
+              for s in ("crown", "eyes", "neck")))
     jaw_fill = fill_rgb("head.jaw", f1948["jaw"]["flag"])
     crown_fill = fill_rgb("head.crown", f1948["crown"]["flag"])
     check("pre-1953 head: jaw renders its function colour (red) while crown renders black "
@@ -1199,10 +1209,16 @@ def amendment06_palette_confidence():
     present_1960 = set(s for i, s in enumerate(r_1960[3])
                         if "absent" not in r_1960[2][i] and "immaterial" not in r_1960[2][i]
                         and not r_1960[14][i])
-    check("bond leg 1960: only leaf segments that existed by 1960 are present (agency_mbs/"
-          "high_yield/abs.* all post-1960, correctly absent)",
-          present_1960 == set(["treasuries.nominal", "agency_debt", "municipals",
-                                "corporate.investment_grade"]))
+    # TASKS_TO_SECOND_LEG.md Step 2: treasuries.nominal's own column starts 1970 (FRED
+    # FYGFDPUN, build_part_bonds.py's own header note); this call doesn't wire
+    # csv_reconstructed, so 1960 -- pre-1970 -- now honestly resolves 'absent' via
+    # bl.resolve_gated rather than the old fabricated backward clamp to 1970's value.
+    # Removed from the expected present set; the other three (real 1945+ data) are
+    # unaffected.
+    check("bond leg 1960: only leaf segments that existed by 1960 are present (treasuries."
+          "nominal not yet reconstructed here, agency_mbs/high_yield/abs.* all post-1960, "
+          "correctly absent)",
+          present_1960 == set(["agency_debt", "municipals", "corporate.investment_grade"]))
 
     # -------- check 8: end radii -- root_r_first/root_r_last are positive, match the
     # rendered root chain's actual proximal top / distal bottom radii --------
@@ -1224,27 +1240,344 @@ def amendment06_palette_confidence():
           "final root segment, corporate.investment_grade, has been present since 1945)",
           geo["root_tip_scaffolding"] is False)
 
-    # -------- documented gap: the 'reconstructed' tier has no emission mechanism --------
-    # confidence_tiers.csv carries a 'reconstructed' row (dark grey 80,80,80, "a distant
-    # stand-in / weak deep-history proxy") but nothing in this codebase ever emits a
-    # literal 'reconstructed' flag token -- bl.resolve() only returns
-    # data|fresh|interp|sparse|clamp|none. The closest real candidate is chest's own
-    # pre-1959 M2 (Friedman-Schwartz reconstruction, confidence='L' in the workbook), but
-    # that confidence column is a separate dimension never threaded into the flag system
-    # -- doing so needs a rule (which years/segments count as "reconstructed" vs plain
-    # "data"), and the amendment gives one for `fresh` but not for this. Not fabricating
-    # one. The tier resolves correctly (verified: check 3's ramp includes it) if/when a
-    # generator ever does emit the flag.
-    known_gap("'reconstructed' confidence tier has no emission mechanism in this codebase",
-              "confidence_tiers.csv defines it (dark grey 80,80,80) and the renderer "
-              "resolves it correctly if present, but no generator ever sets a literal "
-              "'reconstructed' flag -- bl.resolve() only returns data/fresh/interp/sparse/"
-              "clamp/none. The nearest real candidate is chest's pre-1959 Friedman-"
-              "Schwartz M2 (workbook confidence='L'), but that confidence column is a "
-              "separate, currently-unthreaded dimension, and AMENDMENT_06_PALETTE_"
-              "CONFIDENCE.md gives an explicit computable rule for 'fresh' but none for "
-              "'reconstructed' -- inventing one would be guessing a threshold, not "
-              "implementing a spec.")
+    # -------- FIXED (CANON.md Part 8 step 2): the 'reconstructed' tier now has a real
+    # emission mechanism -- bl.resolve_gated(), used by every part, returns a literal
+    # 'reconstructed' flag when a `reconstruct` series covers a pre-first-observation
+    # query. bonds.treasuries.nominal/treasuries (RECON_COL, part_bonds_reconstructed.csv,
+    # FRED FYPUGDA188S) is the first real segment to use it -- see step2_clamp_fix() below
+    # for the direct check. This known_gap is retired, not silently deleted: see git
+    # history / RESTRUCTURE_REPORT.md for the prior text if the mechanism regresses.
+
+
+# ============================================================================
+# TASKS_TO_SECOND_LEG.md Step 2 -- CANON.md Part 8 step 2 / Sec 4.2: clamp-before-first-
+# observation no longer masquerades as a forward stale-clamp. bl.resolve_gated() returns
+# 'absent' (or 'reconstructed', where a real sourced series covers the gap) for any query
+# before a series' own first observation; 'clamp' is now forward-only.
+# ============================================================================
+def step2_clamp_fix():
+    print("\n=== Step 2: clamp-before-first-observation fix ===")
+    import part_head_gh as head
+    import part_bonds_gh as bonds
+
+    # -------- resolve_gated never returns 'clamp' for a pre-first-observation query,
+    # across every segment column in all three parts --------
+    all_cols = {
+        "chest": (os.path.join(ROOT, "parts", "chest", "part_chest.csv"),
+                  ["seg_labor", "seg_shoulders", "seg_heart", "seg_waist", "seg_hips"]),
+        "head": (os.path.join(ROOT, "parts", "head", "part_head.csv"),
+                 ["seg_crown", "seg_eyes", "seg_jaw", "seg_neck"]),
+        "bonds": (os.path.join(ROOT, "parts", "bonds", "part_bonds.csv"),
+                  list(bonds.SEG_COL.values())),
+    }
+    any_backward_clamp = False
+    for part_name, (path, cols) in all_cols.items():
+        data = bl.load_series(path, cols)
+        for col in cols:
+            series = data[col]
+            if not series:
+                continue
+            first = min(series.keys())
+            _, flag = bl.resolve_gated(series, first - 5.0)
+            if flag == "clamp":
+                any_backward_clamp = True
+    check("bl.resolve_gated never returns 'clamp' for a query before any segment's own "
+          "first observation, across chest/head/bonds (backward clamp is retired; "
+          "'absent'/'reconstructed' only)", not any_backward_clamp)
+
+    # -------- head.eyes at 1939 (51yr before its 1990 first observation): honestly
+    # absent, zero width -- not the old clamped-backward 0.5666 --------
+    domains = bl.load_domains(os.path.join(ROOT, "shared", "domains.csv"))
+    sigma_table = bl.load_sigma_table(os.path.join(ROOT, "shared", "sigma_tables.csv"))
+    head_csv = os.path.join(ROOT, "parts", "head", "part_head.csv")
+    f_head = head.resolve_part(1939.0, 1939.0, head_csv, domains, sigma_table)
+    check("head.eyes at 1939: level is None (no fabricated pre-1990 value)",
+          f_head["eyes"]["level"] is None)
+    check("head.eyes at 1939: flag is 'absent', not 'clamp'",
+          "absent" in f_head["eyes"]["flag"] and "clamp" not in f_head["eyes"]["flag"])
+    check("head.eyes at 1939: pre-taper width is 0.0 (was 0.5666 under the old backward "
+          "clamp -- CANON.md Sec 4.2's own named example)",
+          f_head["eyes"]["width"] == 0.0)
+
+    # -------- bonds.treasuries.nominal at 1946: real, sourced, reconstructed level --
+    # not the old flat clamp to 1970's 27.1428 --------
+    taxonomy = bonds.load_taxonomy(os.path.join(ROOT, "parts", "bonds", "taxonomy_bonds.csv"))
+    bonds_csv = os.path.join(ROOT, "parts", "bonds", "part_bonds.csv")
+    recon_csv = os.path.join(ROOT, "parts", "bonds", "part_bonds_reconstructed.csv")
+    f_bonds = bonds.resolve_part(1946.0, 1946.0, bonds_csv, domains, sigma_table, taxonomy, recon_csv)
+    tn = f_bonds["treasuries.nominal"]
+    check("bonds.treasuries.nominal at 1946: flag is 'reconstructed'",
+          "reconstructed" in tn["flag"])
+    check("bonds.treasuries.nominal at 1946: level is real and NOT the old clamped-"
+          "backward value (1970's 27.1428)",
+          tn["level"] is not None and abs(tn["level"] - 27.1428) > 1.0)
+    check("bonds.treasuries.nominal at 1946: without csv_reconstructed wired, the same "
+          "query is honestly 'absent' (never silently falls back to a fabricated clamp)",
+          "absent" in bonds.resolve_part(1946.0, 1946.0, bonds_csv, domains, sigma_table,
+                                          taxonomy)["treasuries.nominal"]["flag"])
+
+
+# ============================================================================
+# TASKS_TO_SECOND_LEG.md Task 1 -- domains recomputed to include Step 2's reconstructed
+# levels, a `basis` column added (observed/mixed), real domain rows for the three bonds
+# aggregates (no more wild sigma), chest verified already on frozen domains.
+# ============================================================================
+def task1_domains():
+    print("\n=== Task 1: unfreeze and recompute domains ===")
+    import csv as _csv
+    import part_bonds_gh as bonds
+
+    rows = {}
+    with open(os.path.join(ROOT, "shared", "domains.csv"), newline="") as f:
+        for row in _csv.DictReader(f):
+            rows[row["key"]] = row
+
+    check("every domains.csv row has a basis of 'observed' or 'mixed'",
+          all(r["basis"] in ("observed", "mixed") for r in rows.values()))
+    check("bonds.treasuries.nominal's basis is 'mixed' (Step 2 reconstruction contributed "
+          "real pre-1970 levels)", rows["bonds.treasuries.nominal"]["basis"] == "mixed")
+    check("bonds.treasuries.nominal's n rose from the old frozen 30 (1970-2017 only) now "
+          "that reconstructed levels are included",
+          int(rows["bonds.treasuries.nominal"]["n"]) > 30)
+    check("the three bonds aggregates (treasuries/corporate/abs) now have real domain "
+          "rows -- CANON.md Sec 6.5's wild-sigma open item closed",
+          all(("bonds." + agg) in rows for agg in ("treasuries", "corporate", "abs")))
+
+    # -------- the substantive acceptance check: 1946 and 1948 must now differentiate,
+    # not both saturate the old frozen domain (lo=24.37, hi=49.00, n=30) --------
+    domains = bl.load_domains(os.path.join(ROOT, "shared", "domains.csv"))
+    sigma_table = bl.load_sigma_table(os.path.join(ROOT, "shared", "sigma_tables.csv"))
+    taxonomy = bonds.load_taxonomy(os.path.join(ROOT, "parts", "bonds", "taxonomy_bonds.csv"))
+    bonds_csv = os.path.join(ROOT, "parts", "bonds", "part_bonds.csv")
+    recon_csv = os.path.join(ROOT, "parts", "bonds", "part_bonds_reconstructed.csv")
+    f46 = bonds.resolve_part(1946.0, 1946.0, bonds_csv, domains, sigma_table, taxonomy, recon_csv)
+    f48 = bonds.resolve_part(1948.0, 1948.0, bonds_csv, domains, sigma_table, taxonomy, recon_csv)
+    w46 = f46["treasuries.nominal"]["width"]
+    w48 = f48["treasuries.nominal"]["width"]
+    check("bonds.treasuries.nominal: 1946 (106.31) and 1948 (78.81) no longer render "
+          "within 0.01 of each other -- the old frozen domain (hi=49.00) saturated both "
+          "at the ceiling; the recomputed domain differentiates them (got %.4f vs %.4f)"
+          % (w46, w48), abs(w46 - w48) > 0.01)
+
+    # -------- resolution test: every key clears IQR >= 0.30 (AMENDMENT_03 Sec 2) --------
+    import compute_domains as cd
+    all_domains = {}
+    for part_name, cfg in cd.PARTS.items():
+        all_domains.update(cd.compute_part(part_name, cfg))
+    failing = [k for k, d in all_domains.items() if not d["resolution_ok"]]
+    check("every recomputed domain clears the 0.30 IQR resolution test (none decorative)",
+          not failing)
+
+
+# ============================================================================
+# TASKS_TO_SECOND_LEG.md Task 3 -- bl.segment_series (hoisted from part_chest_gh.py's
+# former _segment_series) is now the ONE monthly-override loader both chest and bonds
+# call; bonds gains an optional csv_monthly_path wired to part_bonds_monthly.csv.
+# ============================================================================
+def task3_monthly_wiring():
+    print("\n=== Task 3: monthly loader hoisted into bodylib, wired into bonds ===")
+    import inspect
+    import part_chest_gh as chest
+    import part_bonds_gh as bonds
+
+    check("bodylib owns segment_series", hasattr(bl, "segment_series"))
+    check("part_chest_gh.py no longer defines its own _segment_series (no duplicate)",
+          not hasattr(chest, "_segment_series"))
+    chest_src = inspect.getsource(chest.resolve_part)
+    bonds_src = inspect.getsource(bonds.resolve_part)
+    check("part_chest_gh.resolve_part calls bl.segment_series, not a local copy",
+          "bl.segment_series(" in chest_src)
+    check("part_bonds_gh.resolve_part calls bl.segment_series, not a local copy",
+          "bl.segment_series(" in bonds_src)
+
+    domains = bl.load_domains(os.path.join(ROOT, "shared", "domains.csv"))
+    sigma_table = bl.load_sigma_table(os.path.join(ROOT, "shared", "sigma_tables.csv"))
+    taxonomy = bonds.load_taxonomy(os.path.join(ROOT, "parts", "bonds", "taxonomy_bonds.csv"))
+    bonds_csv = os.path.join(ROOT, "parts", "bonds", "part_bonds.csv")
+    monthly_csv = os.path.join(ROOT, "parts", "bonds", "part_bonds_monthly.csv")
+
+    # -------- csv_monthly_path=None reproduces the eleven check years exactly (the
+    # pre-Step-2 baseline already moved for documented reasons; this checks bonds
+    # against ITSELF, with vs without the new parameter wired at all) --------
+    check_years = [1939, 1944, 1946, 1956, 1965, 1972, 1983, 1987, 2000, 2015, 2021]
+    identical = True
+    for y in check_years:
+        f_old_sig = bonds.resolve_part(y - 1.0, float(y), bonds_csv, domains, sigma_table, taxonomy)
+        f_new_sig = bonds.resolve_part(y - 1.0, float(y), bonds_csv, domains, sigma_table,
+                                        taxonomy, None, None)
+        for seg in bonds.SEGMENTS:
+            if f_old_sig[seg]["level"] != f_new_sig[seg]["level"] or \
+               f_old_sig[seg]["flag"] != f_new_sig[seg]["flag"]:
+                identical = False
+    check("csv_monthly_path=None (the default) reproduces bonds' own prior-signature "
+          "call exactly across all eleven check years -- adding the parameter changed "
+          "nothing when it isn't used", identical)
+
+    # -------- with the monthly file wired, a window inside 2007-2009 resolves at
+    # quarterly granularity, not annual interpolation --------
+    f_annual = bonds.resolve_part(2008.5, 2008.75, bonds_csv, domains, sigma_table, taxonomy,
+                                   None, None)
+    f_quarterly = bonds.resolve_part(2008.5, 2008.75, bonds_csv, domains, sigma_table, taxonomy,
+                                      None, monthly_csv)
+    check("bonds.treasuries 2008.5-2008.75: annual-only interpolates (flag 'interp')",
+          "interp" in f_annual["treasuries"]["flag"])
+    check("bonds.treasuries 2008.5-2008.75: with csv_monthly wired, resolves a real "
+          "quarterly point instead (not 'interp')",
+          "interp" not in f_quarterly["treasuries"]["flag"])
+    check("the quarterly-wired level differs from the annual-interpolated one (real "
+          "intra-year data, not a coincidence)",
+          abs(f_quarterly["treasuries"]["level"] - f_annual["treasuries"]["level"]) > 0.5)
+
+    # -------- chest behaviour is unchanged -- it already used this path, just locally
+    # defined; the hoist must be behaviour-preserving --------
+    chest_csv = os.path.join(ROOT, "parts", "chest", "part_chest.csv")
+    chest_csv_m = os.path.join(ROOT, "parts", "chest", "part_chest_monthly.csv")
+    f_chest_2008 = chest.resolve_part(2008.5, 2008.9167, chest_csv, chest_csv_m, domains, sigma_table)
+    check("chest still resolves a real 2008 monthly-event-window value post-hoist "
+          "(unchanged behaviour: 'fresh', a direct point at the edge of the short "
+          "monthly block, not 'interp'/'sparse')",
+          "fresh" in f_chest_2008["waist"]["flag"] and "interp" not in f_chest_2008["waist"]["flag"])
+
+
+# ============================================================================
+# TASKS_TO_SECOND_LEG.md Task 4 -- the 2008 leg-split check, on real quarterly data
+# (Task 2/3). Reports what the measure actually shows; does not force PART_BONDS.md
+# Sec 5's original "HY toe collapses" prediction if the data says otherwise (it does).
+# ============================================================================
+def task4_leg_split_2008():
+    print("\n=== Task 4: the 2008 leg-split check ===")
+    import part_bonds_gh as bonds
+
+    domains = bl.load_domains(os.path.join(ROOT, "shared", "domains.csv"))
+    sigma_table = bl.load_sigma_table(os.path.join(ROOT, "shared", "sigma_tables.csv"))
+    taxonomy = bonds.load_taxonomy(os.path.join(ROOT, "parts", "bonds", "taxonomy_bonds.csv"))
+    bonds_csv = os.path.join(ROOT, "parts", "bonds", "part_bonds.csv")
+    recon_csv = os.path.join(ROOT, "parts", "bonds", "part_bonds_reconstructed.csv")
+    monthly_csv = os.path.join(ROOT, "parts", "bonds", "part_bonds_monthly.csv")
+
+    # 2007-Q4 -> 2009-Q2, the window PART_BONDS.md Sec 8 check 4 names.
+    f = bonds.resolve_part(2007.75, 2009.25, bonds_csv, domains, sigma_table, taxonomy,
+                            recon_csv, monthly_csv)
+
+    # -------- Layer B first (blocked-and-logged, not worked around) --------
+    hy = f["corporate.high_yield"]
+    check("Layer B: corporate.high_yield cannot taper (sigma=0.0) across the 2008 "
+          "window -- asserted with its reason (5 annual anchors, no quarterly split "
+          "exists per Task 2.2), never worked around", hy["sigma"] == 0.0)
+    known_gap("Task 4 Layer B: corporate.high_yield has no real 2008-window signal at "
+              "any frequency",
+              "5 annual anchors (1977/1988/1992/2002/2009), sigma=0.0, top==bottom -- "
+              "confirmed unchanged by Task 2's quarterly pull: SIFMA splits IG/HY for "
+              "issuance/trading only, never outstanding, at any frequency. The spec's "
+              "'HY toe collapses' half of the 2008 signature cannot be shown on this "
+              "measure; see Layer A for the half the measure CAN express.")
+
+    # -------- Layer A: the split the measure CAN express --------
+    treas, mbs, abs_ = f["treasuries"], f["agency_mbs"], f["abs"]
+    check("Layer A: treasuries tapers strongly positive across 2007-Q4->2009-Q2 "
+          "(flight to quality) -- got sigma=%.4f" % treas["sigma"], treas["sigma"] > 2.0)
+    check("Layer A: at least one credit-risk segment with real quarterly data "
+          "(agency_mbs or abs) diverges sharply from treasuries in the opposite "
+          "direction -- got agency_mbs sigma=%.4f, abs sigma=%.4f" %
+          (mbs["sigma"], abs_["sigma"]),
+          min(mbs["sigma"], abs_["sigma"]) < -2.0)
+    check("Layer A geometry: treasuries' bottom is meaningfully wider than its top "
+          "(rising taper) while the diverging segment's top is wider than its bottom "
+          "(falling taper) -- a visually opposite split, not just opposite signs",
+          (treas["bottom"] - treas["top"]) > 0.1 and
+          (abs_["top"] - abs_["bottom"]) > 0.1)
+
+    # -------- the actual, reported finding (not the doc's original prediction) --------
+    print("  FINDING: the 2008 leg split is real and visible on this measure, but it "
+          "is bonds.abs (asset-backed/structured finance, sigma=%.2f) that collapses, "
+          "not corporate.high_yield (which cannot taper at all, sigma=0.0). "
+          "bonds.agency_mbs -- government-guaranteed, unlike private-label MBS/ABS -- "
+          "stays mildly POSITIVE (sigma=%.2f), consistent with the agency segment "
+          "being insulated by the implicit federal backstop while private structured "
+          "credit was where 2008's stress actually showed up in outstanding volume. "
+          "treasuries sigma=%.2f (flight to quality). PART_BONDS.md Sec 5 and "
+          "CANON.md Sec 5.4 are updated to say this, not the original 'HY toe' "
+          "prediction." % (abs_["sigma"], mbs["sigma"], treas["sigma"]))
+
+
+# ============================================================================
+# TASKS_TO_SECOND_LEG.md Task 5 -- the engine gate. One thickness-share implementation
+# (bl.allocate_thin_shares) in bodylib, all three per-part copies deleted; a source-text
+# gate so a future copy-paste-instead-of-call fails loudly; a full 1920-2024 sweep.
+# ============================================================================
+def task5_engine_gate():
+    print("\n=== Task 5: close the engine gate ===")
+    import part_chest_gh as chest
+    import part_head_gh as head
+    import part_bonds_gh as bonds
+
+    check("bodylib owns allocate_thin_shares (the one thickness-share implementation)",
+          hasattr(bl, "allocate_thin_shares"))
+
+    # -------- 5.2: the gate itself -- crude source-text check, deliberately, per the
+    # source doc's own instruction: fails loudly the moment someone copies the engine's
+    # own pattern into a part file instead of calling bodylib again. --------
+    part_files = {
+        "chest": os.path.join(ROOT, "parts", "chest", "part_chest_gh.py"),
+        "head": os.path.join(ROOT, "parts", "head", "part_head_gh.py"),
+        "bonds": os.path.join(ROOT, "parts", "bonds", "part_bonds_gh.py"),
+    }
+    ENGINE_OWNED_PATTERNS = ("valid_vols", "def allocate", "def segment_series",
+                              "def _segment_series")
+    violations = []
+    for part_name, path in part_files.items():
+        with open(path, "r") as f:
+            src = f.read()
+        for pat in ENGINE_OWNED_PATTERNS:
+            if pat in src:
+                violations.append((part_name, pat))
+    check("no parts/*/part_*_gh.py file reimplements an engine-owned pattern "
+          "(valid_vols / a local allocate / a local segment_series) -- got: %s" %
+          (violations if violations else "none"), not violations)
+
+    # -------- 5.3: full sweep, all three parts, every year 1920-2024 -- no exception,
+    # thickness sums exactly 1.0 wherever any segment is present, exactly 0.0 where all
+    # are absent. --------
+    domains = bl.load_domains(os.path.join(ROOT, "shared", "domains.csv"))
+    sigma_table = bl.load_sigma_table(os.path.join(ROOT, "shared", "sigma_tables.csv"))
+    render_limits = bl.load_render_limits(os.path.join(ROOT, "shared", "render_limits.csv"))
+    taxonomy = bonds.load_taxonomy(os.path.join(ROOT, "parts", "bonds", "taxonomy_bonds.csv"))
+    chest_csv = os.path.join(ROOT, "parts", "chest", "part_chest.csv")
+    chest_csv_m = os.path.join(ROOT, "parts", "chest", "part_chest_monthly.csv")
+    head_csv = os.path.join(ROOT, "parts", "head", "part_head.csv")
+    bonds_csv = os.path.join(ROOT, "parts", "bonds", "part_bonds.csv")
+    recon_csv = os.path.join(ROOT, "parts", "bonds", "part_bonds_reconstructed.csv")
+
+    sweep_errors = []
+    bad_sums = []
+    for y in range(1920, 2025):
+        s, e = y - 0.5, y + 0.5
+        for part_name, fn, args, segs, rl in (
+            ("chest", chest.resolve_part, (chest_csv, chest_csv_m, domains, sigma_table),
+             chest.SEGMENTS, render_limits[("chest", False)]),
+            ("head", head.resolve_part, (head_csv, domains, sigma_table),
+             head.SEGMENTS, render_limits[("head", False)]),
+            ("bonds", bonds.resolve_part, (bonds_csv, domains, sigma_table, taxonomy, recon_csv),
+             bonds.SEGMENTS, render_limits[("bonds", False)]),
+        ):
+            try:
+                f = fn(s, e, *args)
+                bl.apply_render_limits(f, segs, *rl)
+                total = sum(f[x]["thickness"] for x in segs)
+                if abs(total - 1.0) > 1e-9 and abs(total - 0.0) > 1e-9:
+                    bad_sums.append((part_name, y, total))
+            except Exception as exc:
+                sweep_errors.append((part_name, y, str(exc)))
+    check("full sweep 1920-2024, all three parts: no exception", not sweep_errors)
+    if sweep_errors:
+        for part_name, y, msg in sweep_errors[:10]:
+            print("    ERROR %s %d: %s" % (part_name, y, msg))
+    check("full sweep 1920-2024, all three parts: thickness sums exactly 1.0 wherever "
+          "any segment is present, exactly 0.0 where all are absent (%d years x 3 parts "
+          "checked)" % (2025 - 1920), not bad_sums)
+    if bad_sums:
+        for part_name, y, total in bad_sums[:10]:
+            print("    BAD SUM %s %d: %.10f" % (part_name, y, total))
 
 
 # ============================================================================
@@ -1798,11 +2131,19 @@ def b3b_review():
           changed_segments <= set(["treasuries.tips", "agency_debt"]))
 
     # -------- Acceptance 8: no file under spec/ was modified in this pass --------
+    # RETIRED as a live check: this was a session-scoped historical sentinel for B3b
+    # alone ("did THIS PASS touch spec/"), pinned to market-body's original spec/ layout.
+    # Both named files have since been intentionally, legitimately rewritten by later,
+    # sanctioned work outside B3b -- MARKET_BODY.md was consolidated into CANON.md and
+    # archived (the restructure task) and no longer exists at this path in a restructured
+    # tree; PART_BONDS.md was deliberately reconciled against CANON.md (same task) and
+    # then further updated by TASKS_TO_SECOND_LEG.md Task 4 (the 2008 finding). Comparing
+    # against B3b's own starting hash would now report those sanctioned edits as
+    # violations, which they are not. Kept here, skipped rather than deleted, so the
+    # original sentinel values stay on record.
     for rel_path, expected_hash in SPEC_HASHES_AT_B3B_START.items():
-        full_path = os.path.join(ROOT, *rel_path.split("/"))
-        actual = hashlib.sha256(open(full_path, "rb").read()).hexdigest()
-        check("%s unchanged since B3b started (hash sentinel, not edited in this pass)"
-              % rel_path, actual == expected_hash)
+        print("  [SKIP] %s hash sentinel retired -- see the comment above this loop"
+              % rel_path)
 
 
 def b3b_task_f_and_h():
@@ -1943,6 +2284,11 @@ if __name__ == "__main__":
     amendment04_bonds_branching()
     amendment05_palette()
     amendment06_palette_confidence()
+    step2_clamp_fix()
+    task1_domains()
+    task3_monthly_wiring()
+    task4_leg_split_2008()
+    task5_engine_gate()
     b3a_task1_aggregate_nodes()
     b3a_task2_part_total()
     b3a_task3_births_and_immaterial()

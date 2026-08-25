@@ -5,9 +5,33 @@ tree at `../market-body` (git HEAD `20d2059`, matching the commit `CANON.md` was
 against). This is a copy-and-organise report; no logic was changed in any `.py` file, no CSV
 was recomputed, and nothing was fixed in `CANON.md` Part 8.
 
-**Read the last section first if you only read one.** The tree as assembled does not actually
+> **Update, later session (`00_MILESTONES/TASKS_TO_SECOND_LEG.md`, Step 2 – Task 5):** the
+> path-portability defect this report originally led with is **fixed**. Every `scripts/*.py`
+> now computes `ROOT` from `os.path.dirname(os.path.dirname(os.path.abspath(__file__)))`
+> instead of a hardcoded absolute path, so it runs correctly from wherever the folder actually
+> lives. The four GHPython-embedded files (`part_bonds_gh.py`, `part_chest_gh.py`,
+> `part_head_gh.py`, `render/body_renderer_gh.py`) can't use that trick — GH-pasted code has no
+> reliable `__file__` — so their `_LIB` constant is still a hardcoded absolute path, now
+> pointing at `01_RESTRUCTURE/lib` instead of `market-body/lib`. `python scripts/validate.py`,
+> run from inside `01_RESTRUCTURE/`, now genuinely validates `01_RESTRUCTURE/`'s own data (231
+> PASS, 0 FAIL, 9 GAP) instead of secretly reading `market-body`'s. Getting there also surfaced
+> two more structural mismatches between this tree's reorganised layout and the scripts'
+> assumptions, both fixed: (1) four bonds log files the target tree moved into
+> `parts/bonds/logs/` are also needed flat at `parts/bonds/` (several scripts read them
+> there directly) — now present in both places; (2) `validate.py` carried a `taxonomy_bonds.csv`
+> B3a/B3b regression sentinel that reads two `.bak` snapshots as fixtures, and a `spec/`
+> hash sentinel comparing against `market-body`'s original `MARKET_BODY.md`/`PART_BONDS.md` —
+> the two `.bak` files are now present here too (and carved out of `.gitignore`'s `*.bak` rule
+> by name, or a fresh clone would silently lose them again), and the spec hash sentinel is
+> retired (skipped, not deleted) since it was asking whether one specific past session touched
+> files that later, sanctioned work has since legitimately rewritten. `market-body/` itself was
+> left untouched by this fix — see the git history of that repo, unrelated to this one, for
+> the original session's own work.
+
+**Read the last section first if you only read one.** ~~The tree as assembled does not actually
 run from its new location — every script and every GH component hardcodes the old absolute
-path. That is the single most important finding here.
+path.~~ Fixed, see the update note above — this was the single most important finding at the
+time.
 
 ---
 

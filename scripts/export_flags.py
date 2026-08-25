@@ -22,7 +22,7 @@ import csv
 import os
 import sys
 
-ROOT = r"C:\Users\dodo\Documents\WIEDENSKI\WORK\OWN\AMERICAN_BEAUTIES\market-body"
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "lib"))
 sys.path.insert(0, os.path.join(ROOT, "parts", "chest"))
 sys.path.insert(0, os.path.join(ROOT, "parts", "head"))
@@ -43,6 +43,11 @@ CHEST_CSV = os.path.join(ROOT, "parts", "chest", "part_chest.csv")
 CHEST_CSV_M = os.path.join(ROOT, "parts", "chest", "part_chest_monthly.csv")
 HEAD_CSV = os.path.join(ROOT, "parts", "head", "part_head.csv")
 BONDS_CSV = os.path.join(ROOT, "parts", "bonds", "part_bonds.csv")
+# CANON.md Part 8 step 2: wire the real, sourced reconstruction (bonds.treasuries,
+# 1945-69, FRED FYPUGDA188S) so this export reflects the best available state, not the
+# honest-but-avoidable 'absent' fallback. Task 3's csv_monthly is NOT wired here -- none
+# of the eleven check years falls inside its 2007-2009 quarterly window.
+BONDS_CSV_RECONSTRUCTED = os.path.join(ROOT, "parts", "bonds", "part_bonds_reconstructed.csv")
 
 
 def load_confidence_tiers():
@@ -85,7 +90,8 @@ def format_block(year):
     bl.apply_render_limits(chest_fields, chest.SEGMENTS, *RENDER_LIMITS[("chest", False)])
     head_fields = head.resolve_part(start, end, HEAD_CSV, DOMAINS, SIGMA_TABLE)
     bl.apply_render_limits(head_fields, head.SEGMENTS, *RENDER_LIMITS[("head", False)])
-    bonds_fields = bonds.resolve_part(start, end, BONDS_CSV, DOMAINS, SIGMA_TABLE, TAXONOMY)
+    bonds_fields = bonds.resolve_part(start, end, BONDS_CSV, DOMAINS, SIGMA_TABLE, TAXONOMY,
+                                       BONDS_CSV_RECONSTRUCTED)
     w_min, w_max, t_min, t_max = RENDER_LIMITS[("bonds", False)]
     bl.apply_render_limits(bonds_fields, bonds.SEGMENTS, w_min, w_max, t_min, t_max)
 
@@ -111,7 +117,8 @@ def coverage_summary():
     specs = [("head", head.SEGMENTS, lambda s, y: head.resolve_part(y - 1.0, y, HEAD_CSV, DOMAINS, SIGMA_TABLE)[s]),
              ("chest", chest.SEGMENTS, lambda s, y: chest.resolve_part(y - 1.0, y, CHEST_CSV, CHEST_CSV_M, DOMAINS, SIGMA_TABLE)[s]),
              ("bonds", [s for s in bonds.SEGMENTS if not TAXONOMY.get(s, {}).get("aggregate")],
-              lambda s, y: bonds.resolve_part(y - 1.0, y, BONDS_CSV, DOMAINS, SIGMA_TABLE, TAXONOMY)[s])]
+              lambda s, y: bonds.resolve_part(y - 1.0, y, BONDS_CSV, DOMAINS, SIGMA_TABLE, TAXONOMY,
+                                              BONDS_CSV_RECONSTRUCTED)[s])]
     for part_name, segments, resolver in specs:
         # resolve all segments at once per year (cheaper than one call per segment)
         cache = {}
@@ -125,7 +132,8 @@ def coverage_summary():
                     elif part_name == "chest":
                         cache[y] = chest.resolve_part(float(y) - 1.0, float(y), CHEST_CSV, CHEST_CSV_M, DOMAINS, SIGMA_TABLE)
                     else:
-                        cache[y] = bonds.resolve_part(float(y) - 1.0, float(y), BONDS_CSV, DOMAINS, SIGMA_TABLE, TAXONOMY)
+                        cache[y] = bonds.resolve_part(float(y) - 1.0, float(y), BONDS_CSV, DOMAINS,
+                                                       SIGMA_TABLE, TAXONOMY, BONDS_CSV_RECONSTRUCTED)
                 flag = cache[y][seg]["flag"]
                 tier = tier_for(flag)
                 if tier != "absent":

@@ -15,7 +15,7 @@ import csv
 import os
 import sys
 
-ROOT = r"C:\Users\dodo\Documents\WIEDENSKI\WORK\OWN\AMERICAN_BEAUTIES\market-body"
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "lib"))
 import bodylib as bl
 
@@ -58,22 +58,45 @@ PARTS = {
     # matching Amendment 04's "keys become paths" convention. private_label_mbs and
     # abs.clo have no data at all (Sec 4/Notation in the workbook) -- omitted here on
     # purpose; no domain is computed for a segment that's always absent.
+    #
+    # TASKS_TO_SECOND_LEG.md Task 1.2: the three Task-1-restored aggregate nodes
+    # (treasuries/corporate/abs) are resolved (participate in reconciliation) but never
+    # drawn (CANON.md Sec 6.5) -- they had NO domain rows at all, so they saturated at
+    # width 1.0 and produced wild sigma every time anything touched them. Real rows here
+    # cost nothing (they never render) and close that open item. `abs` intentionally
+    # shares seg_abs_auto_card with `abs.auto_card` -- the same documented proxy
+    # part_bonds_gh.py's own PROXY_AGGREGATES already uses, not a new one.
     "bonds": {
         "dir": os.path.join(ROOT, "parts", "bonds"),
         "csv": "part_bonds.csv",
         "freq": "annual",
         "p_lo": 5.0, "p_hi": 95.0,
         "segments": {
+            "treasuries": ("seg_treasuries_total", "linear"),
             "treasuries.nominal": ("seg_treasuries_nominal", "linear"),
             "treasuries.tips": ("seg_treasuries_tips", "linear"),
             "agency_debt": ("seg_agency_debt", "linear"),
             "municipals": ("seg_municipals", "linear"),
+            "corporate": ("seg_corporate_total", "linear"),
             "corporate.investment_grade": ("seg_corporate_ig", "linear"),
             "corporate.high_yield": ("seg_corporate_hy", "linear"),
             "agency_mbs": ("seg_agency_mbs", "linear"),
+            "abs": ("seg_abs_auto_card", "linear"),
             "abs.auto_card": ("seg_abs_auto_card", "linear"),
         },
     },
+}
+
+# TASKS_TO_SECOND_LEG.md Task 1.1 / CANON.md Part 8 step 2: segments with a real, sourced
+# reconstruction (lib.bodylib.resolve_gated's `reconstruct` series -- never fabricated)
+# contribute those pre-record levels to the domain too, since they now actually render.
+# {domain_key: (reconstruction_csv, column)}. Only bonds.treasuries/treasuries.nominal
+# have one so far (build_bonds_reconstruction.py, FRED FYPUGDA188S 1945-69).
+RECONSTRUCT = {
+    "bonds.treasuries": (os.path.join(ROOT, "parts", "bonds", "part_bonds_reconstructed.csv"),
+                          "seg_treasuries_total"),
+    "bonds.treasuries.nominal": (os.path.join(ROOT, "parts", "bonds", "part_bonds_reconstructed.csv"),
+                                  "seg_treasuries_nominal"),
 }
 
 # Per-segment percentile overrides (AMENDMENT_03 Sec 2): the part-level p_lo/p_hi above
@@ -94,11 +117,17 @@ PERCENTILE_OVERRIDE = {
     "bonds.municipals": (10.0, 90.0),
     "bonds.corporate.investment_grade": (7.5, 92.5),
     "bonds.abs.auto_card": (7.5, 92.5),
+    # TASKS_TO_SECOND_LEG.md Task 1: both newly widened by Task 1.1/1.2 (reconstructed
+    # levels for treasuries.nominal; a real domain row for the abs aggregate, same column
+    # as abs.auto_card) and both landed just under the 0.30 threshold at the part default
+    # (5/95) -- 0.291 and 0.295 respectively. One step tighter each, per the sweep.
+    "bonds.treasuries.nominal": (7.5, 92.5),
+    "bonds.abs": (7.5, 92.5),
 }
 
 
 def compute_part(part_name, cfg):
-    """-> {key: (domain_dict, series_values, resolution_ok, iqr_band)}"""
+    """-> {key: (domain_dict, series_values, resolution_ok, iqr_band, basis)}"""
     seg_cols = [col for col, _ in cfg["segments"].values()]
     series_by_col = bl.load_series(os.path.join(cfg["dir"], cfg["csv"]), seg_cols, "period")
 
@@ -106,18 +135,37 @@ def compute_part(part_name, cfg):
     for seg, (col, space) in cfg["segments"].items():
         key = part_name + "." + seg
         series = series_by_col[col]
-        values = list(series.values())
+
+        # TASKS_TO_SECOND_LEG.md Task 1.1: domains must be computed over the levels that
+        # ACTUALLY RENDER, which for a reconstructible segment includes its real,
+        # sourced pre-record values (Step 2's `reconstruct` series) -- not just the raw
+        # column. No circularity: reconstruction consumes a DIFFERENT source (FRED
+        # FYPUGDA188S for bonds.treasuries) or siblings' own raw levels, never this
+        # segment's own domain.
+        basis = "observed"
+        combined = dict(series)
+        if key in RECONSTRUCT:
+            recon_path, recon_col = RECONSTRUCT[key]
+            recon_series = bl.load_series(recon_path, [recon_col], "period")[recon_col]
+            if recon_series:
+                basis = "mixed"
+                merged = dict(recon_series)
+                merged.update(combined)   # real observations win on any (shouldn't-happen) overlap
+                combined = merged
+
+        values = list(combined.values())
         p_lo, p_hi = PERCENTILE_OVERRIDE.get(key, (cfg["p_lo"], cfg["p_hi"]))
         domain = bl.build_domain(values, space=space, p_lo=p_lo, p_hi=p_hi)
-        ok, iqr_band = bl.resolution_ok(series, domain)
-        out[key] = {"domain": domain, "freq": cfg["freq"], "resolution_ok": ok, "iqr_band": iqr_band}
+        ok, iqr_band = bl.resolution_ok(combined, domain)
+        out[key] = {"domain": domain, "freq": cfg["freq"], "resolution_ok": ok,
+                     "iqr_band": iqr_band, "basis": basis}
     return out
 
 
 def save_domains(all_domains):
     with open(DOMAINS_CSV, "w", newline="") as f:
         w = csv.writer(f)
-        w.writerow(["key", "space", "lo", "hi", "t_lo", "t_hi", "p_lo", "p_hi", "n", "freq"])
+        w.writerow(["key", "space", "lo", "hi", "t_lo", "t_hi", "p_lo", "p_hi", "n", "freq", "basis"])
         for key in sorted(all_domains.keys()):
             d = all_domains[key]["domain"]
             # t_lo/t_hi: never round down to literal 0 -- build_domain() floors them at
@@ -128,9 +176,12 @@ def save_domains(all_domains):
             # the floor exists to prevent. max(..., 1e-9) after rounding keeps the floor.
             t_lo = max(round(d["t_lo"], 6), 1e-9)
             t_hi = max(round(d["t_hi"], 6), 1e-9)
+            # TASKS_TO_SECOND_LEG.md Task 1.1: 'observed' (every contributing level real)
+            # vs 'mixed' (Step 2 reconstruction levels contributed) -- a reader must be
+            # able to tell which domains depend on the reconstruction rule.
             w.writerow([key, d["space"], round(d["lo"], 6), round(d["hi"], 6),
                         t_lo, t_hi, d["p_lo"], d["p_hi"],
-                        d["n"], all_domains[key]["freq"]])
+                        d["n"], all_domains[key]["freq"], all_domains[key]["basis"]])
 
 
 def print_resolution_table(all_domains):
