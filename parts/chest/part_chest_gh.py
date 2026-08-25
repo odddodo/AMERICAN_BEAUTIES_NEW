@@ -5,8 +5,14 @@ Thin: a config block plus a bodylib call (MARKET_BODY.md Sec 2.5). Emits normali
 numbers under stable keys -- builds no geometry (Sec 2.1).
 
 INPUTS (add on the component, matching names & types)
-    start        float   window start, fractional year ok (e.g. 2008.0)
-    end          float   window end (e.g. 2008.9167)
+    year         float   optional. TASKS_PRE_REAL_ESTATE.md Fix 4: the canonical
+                         check-year window -- when wired (non-None), overrides start/end
+                         for this solve with start=year-1.0, end=year (matches
+                         export_flags.py/validate.py exactly). Leave unwired for a
+                         free-form start/end window.
+    start        float   window start, fractional year ok (e.g. 2008.0). Ignored when
+                         `year` is wired.
+    end          float   window end (e.g. 2008.9167). Ignored when `year` is wired.
     csv          str     full path to part_chest.csv (required, Item access)
     csv_monthly  str     full path to part_chest_monthly.csv (optional, Item access)
     domains      str     full path to shared/domains.csv (required, Item access)
@@ -90,14 +96,17 @@ def resolve_part(start, end, csv_path, csv_monthly_path, domains, sigma_table):
     for seg in SEGMENTS:
         key = SEG_COL[seg]
         mode = CHANGE_MODE.get(seg, "ratio")
-        series, monthly = bl.segment_series(key, start, end, data, mdata)
+        series, monthly, terminus = bl.segment_series(key, start, end, data, mdata)
 
         # CANON.md Part 8 step 2: resolve_gated, not resolve() -- a query before this
         # segment's own first observation is honestly 'absent' (zero geometry), never a
         # fabricated backward clamp. No reconstruction source for any chest segment (all
         # five were sourced together, 1928-29); reconstruct=None, pure bugfix here.
-        v_end, flag = bl.resolve_gated(series, end)
-        v_start, _ = bl.resolve_gated(series, start)
+        # TASKS_PRE_REAL_ESTATE.md Fix 1: `terminus` is the ANNUAL record's own last
+        # point even when `series` is a truncated monthly block -- freshness is a
+        # property of the record, not of this window's own slice of it.
+        v_end, flag = bl.resolve_gated(series, end, terminus=terminus)
+        v_start, _ = bl.resolve_gated(series, start, terminus=terminus)
 
         change = bl.change_value(v_start, v_end, mode) if (v_start is not None and v_end is not None) else 0.0
         mu, sigma_stat, approx = bl.sigma_lookup(sigma_table, PART + "." + seg, end - start)
@@ -216,6 +225,11 @@ def run(start, end, csv_path, csv_monthly_path, domains_map, sigma_map, render_l
 # scripts/validate.py.
 segments = SEGMENTS
 if "start" in globals():
+    # TASKS_PRE_REAL_ESTATE.md Fix 4: the canonical check-year window is
+    # start=year-1.0, end=year -- see part_bonds_gh.py's own comment at the same point
+    # for the full rationale. `year` (optional) overrides start/end when wired.
+    if "year" in globals() and year is not None:
+        start, end = float(year) - 1.0, float(year)
     if start is None or end is None or not csv or not domains or not sigma_table or not render_limits:
         keys, values, flags, json, warning = [], [], [], "{}", ""
         part_scalars = bl.build_part_scalars(None, "absent")

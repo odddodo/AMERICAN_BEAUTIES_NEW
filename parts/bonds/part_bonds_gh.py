@@ -19,8 +19,15 @@ header) -- they are always `absent`, present in the taxonomy for architectural
 completeness, never fabricated.
 
 INPUTS (add on the component, matching names & types)
-    start         float   window start, fractional year ok
-    end           float   window end
+    year          float   optional. TASKS_PRE_REAL_ESTATE.md Fix 4: the canonical
+                          check-year window. When wired (non-None), OVERRIDES start/end
+                          for this solve with start=year-1.0, end=year -- the same
+                          convention export_flags.py and validate.py already use, so a
+                          component driven this way reproduces checks/baseline/ exactly.
+                          Leave unwired to use start/end directly for a free-form window
+                          (event work, strips, etc.).
+    start         float   window start, fractional year ok. Ignored when `year` is wired.
+    end           float   window end. Ignored when `year` is wired.
     csv           str     full path to part_bonds.csv (required, Item access)
     domains       str     full path to shared/domains.csv (required, Item access)
     sigma_table   str     full path to shared/sigma_tables.csv (required, Item access)
@@ -293,20 +300,41 @@ def load_taxonomy(path):
     return out
 
 
-def _parent_child_overrides(data, taxonomy, year):
+def _parent_child_overrides(data, taxonomy, year, mdata=None, recon_data=None):
     """TASKS_BONDS_B3b.md Task F2: -> {child_seg: (derived_level, 'derived')} for every
     PARENT_CHILD_GROUPS child that needs correcting at `year`, computed on each group's
     own RAW resolved values (never birth-gated -- an accounting identity cares about real
     dollars, not about whether a segment is material enough to render yet). See
-    lib.bodylib.derive_one_child's own docstring for exactly which cases qualify."""
+    lib.bodylib.derive_one_child's own docstring for exactly which cases qualify.
+
+    TASKS_PRE_REAL_ESTATE.md Fix 2: parent and children are resolved through
+    bl.group_series (one shared frequency decision per group -- a single point query
+    here, `year` as both start and end), not independently, for the same reason the main
+    SEGMENTS loop does it: a mismatched frequency between a parent and its own child
+    produces an internally inconsistent accounting-identity input.
+
+    Fix 3: bl.resolve_gated, not bare bl.resolve -- the escape hatch this function used
+    to be (e.g. 1947 treasuries returning a fabricated 1970-value backward clamp,
+    flagged 'clamp', harmless only because 'clamp' happens to fail the real-flag test
+    downstream, not because the path was safe). `recon_data` threads the same real,
+    sourced reconstruction the main loop uses for RECON_COL segments (treasuries/
+    treasuries.nominal) -- None here just means no reconstruction contributes, same as
+    an unwired csv_reconstructed everywhere else."""
     overrides = {}
     for agg, children in PARENT_CHILD_GROUPS.items():
-        p_level, p_flag = bl.resolve(data[SEG_COL[agg]], year)
+        keys = [SEG_COL[agg]] + [SEG_COL[c] for c in children]
+        resolved = bl.group_series(keys, year, year, data, mdata)
+        agg_series, _, agg_terminus = resolved[SEG_COL[agg]]
+        agg_recon = (recon_data or {}).get(RECON_COL.get(agg))
+        p_level, p_flag = bl.resolve_gated(agg_series, year, reconstruct=agg_recon,
+                                            terminus=agg_terminus)
         child_tuples = []
         for c in children:
             birth = taxonomy.get(c, {}).get("birth")
             is_live = birth is not None and year >= birth
-            v, f = bl.resolve(data[SEG_COL[c]], year)
+            c_series, _, c_terminus = resolved[SEG_COL[c]]
+            c_recon = (recon_data or {}).get(RECON_COL.get(c))
+            v, f = bl.resolve_gated(c_series, year, reconstruct=c_recon, terminus=c_terminus)
             child_tuples.append((c, v, f, is_live))
         overrides.update(bl.derive_one_child(p_level, p_flag, child_tuples))
     return overrides
@@ -324,12 +352,22 @@ def resolve_part(start, end, csv_path, domains, sigma_table, taxonomy, csv_recon
     # (see build_bonds_reconstruction.py) -- {} when csv_reconstructed isn't wired, so
     # bl.resolve_gated falls back to its honest 'absent' behaviour, never a fabricated one.
     recon_data = bl.load_series(csv_reconstructed, list(RECON_COL.values())) if csv_reconstructed else {}
+    # TASKS_PRE_REAL_ESTATE.md Fix 2: frequency is a property of a parent-child GROUP,
+    # not a single segment -- decide it ONCE per group, for this window, and use that
+    # decision for every member below instead of letting each column pick its own
+    # (segment_series would have let `treasuries`, which HAS a quarterly column, resolve
+    # a real Q3 point while `treasuries.nominal`, blank in the quarterly file, fell back
+    # to annual interpolation -- an internally inconsistent parent-vs-children compare).
+    group_col_resolved = {}
+    for agg, children in PARENT_CHILD_GROUPS.items():
+        keys = [SEG_COL[agg]] + [SEG_COL[c] for c in children]
+        group_col_resolved.update(bl.group_series(keys, start, end, data, mdata))
     # TASKS_BONDS_B3b.md Task F2: computed once per window, at both ends -- `end` decides
     # this window's level/flag, `start` feeds the same correction into the change/taper
     # computation below, so a derived segment's own sigma isn't comparing a corrected
     # level against an uncorrected one.
-    overrides_end = _parent_child_overrides(data, taxonomy, end)
-    overrides_start = _parent_child_overrides(data, taxonomy, start)
+    overrides_end = _parent_child_overrides(data, taxonomy, end, mdata, recon_data)
+    overrides_start = _parent_child_overrides(data, taxonomy, start, mdata, recon_data)
 
     fields = {}
     vols = {}
@@ -351,7 +389,21 @@ def resolve_part(start, end, csv_path, domains, sigma_table, taxonomy, csv_recon
 
         key = SEG_COL[seg]
         mode = CHANGE_MODE.get(seg, "ratio")
-        series, monthly = bl.segment_series(key, start, end, data, mdata)
+        if key in group_col_resolved:
+            # TASKS_PRE_REAL_ESTATE.md Fix 2: this column belongs to a parent-child
+            # group (PARENT_CHILD_GROUPS) -- use the group's ONE shared frequency
+            # decision, not an independent per-column one. When the group falls back to
+            # annual (e.g. treasuries.nominal has no quarterly column, so treasuries
+            # itself is held to annual too, even though its own column has one), that is
+            # visible right here: this segment's own flag below will read the ordinary
+            # annual interp/data/sparse vocabulary instead of a quarterly-real hit.
+            series, monthly, terminus = group_col_resolved[key]
+        else:
+            # TASKS_PRE_REAL_ESTATE.md Fix 1: `terminus` is the annual record's own last
+            # point even when `series` is a truncated quarterly block from part_bonds_
+            # monthly.csv -- freshness is a property of the record, not of this window's
+            # own slice of it.
+            series, monthly, terminus = bl.segment_series(key, start, end, data, mdata)
 
         # No data source at all (never material, e.g. private_label_mbs/abs.clo): always
         # absent, independent of the window -- stable arity, no fabricated width.
@@ -378,7 +430,7 @@ def resolve_part(start, end, csv_path, domains, sigma_table, taxonomy, csv_recon
             # 1930 (series starts 1945) reads genuinely absent, not clamp-held-immaterial.
             # No reconstruction source for any bonds segment's pre-birth column start
             # (RECON only covers the post-birth treasuries path below).
-            v_end, resolve_flag = bl.resolve_gated(series, end)
+            v_end, resolve_flag = bl.resolve_gated(series, end, terminus=terminus)
             if v_end is None:
                 fields[seg] = dict(topo, level=None, sigma=0.0, top=0.0, bottom=0.0,
                                     thickness=0.0, flag="absent", width=0.0, volatility=0.0)
@@ -404,8 +456,8 @@ def resolve_part(start, end, csv_path, domains, sigma_table, taxonomy, csv_recon
         # RECON_COL/build_bonds_reconstruction.py) where one exists, else honestly
         # 'absent', never a fabricated backward clamp.
         recon = recon_data.get(RECON_COL[seg]) if seg in RECON_COL else None
-        v_end, flag = bl.resolve_gated(series, end, reconstruct=recon)
-        v_start, _ = bl.resolve_gated(series, start, reconstruct=recon)
+        v_end, flag = bl.resolve_gated(series, end, reconstruct=recon, terminus=terminus)
+        v_start, _ = bl.resolve_gated(series, start, reconstruct=recon, terminus=terminus)
         # TASKS_BONDS_B3b.md Task F2: an aggregate's own level can never be smaller than
         # its live children's sum (F1); where that breaks because THIS child (not its
         # sibling) is the unreliable one, its resolved level/flag are replaced by an
@@ -539,6 +591,15 @@ def run(start, end, csv_path, domains_map, sigma_map, render_limits_map, taxonom
 
 # ---------------- main (GHPython entry point) ----------------
 if "start" in globals():
+    # TASKS_PRE_REAL_ESTATE.md Fix 4: the canonical check-year window is
+    # start=year-1.0, end=year (I13: width=level at `end`; export_flags.py's own
+    # `start, end = float(year) - 1.0, float(year)`; validate.py's every call site) --
+    # a component driven at start=year, end=year+1 resolves a year late and its
+    # filenames disagree with checks/baseline/ by one. `year` derives start/end
+    # internally so that offset can't be misremembered; wiring `start`/`end` directly
+    # still works for a free-form event window when `year` is left unwired.
+    if "year" in globals() and year is not None:
+        start, end = float(year) - 1.0, float(year)
     if start is None or end is None or not csv or not domains or not sigma_table or \
        not render_limits or not taxonomy:
         keys, values, flags, segments = [], [], [], []

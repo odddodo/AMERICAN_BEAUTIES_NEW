@@ -10,8 +10,8 @@ chest       data_frac 1.00
   chest.heart              25.5250   sparse,thin estimated
   chest.waist              0.0000    data,thin  sourced
   chest.hips               43.0110   data,thin  sourced
-bonds       data_frac 0.00
-  bonds.treasuries.nominal —         absent     absent
+bonds       data_frac 0.10
+  bonds.treasuries.nominal 44.3079   reconstructed,thin reconstructed
   bonds.treasuries.tips    —         absent     absent
   bonds.agency_debt        —         absent     absent
   bonds.municipals         —         absent     absent
@@ -34,8 +34,8 @@ chest       data_frac 1.00
   chest.heart              20.6150   sparse,thin estimated
   chest.waist              2.3000    data,thin  sourced
   chest.hips               89.7320   data,thin  sourced
-bonds       data_frac 0.00
-  bonds.treasuries.nominal —         absent     absent
+bonds       data_frac 0.10
+  bonds.treasuries.nominal 82.3357   reconstructed,thin reconstructed
   bonds.treasuries.tips    —         absent     absent
   bonds.agency_debt        —         absent     absent
   bonds.municipals         —         absent     absent

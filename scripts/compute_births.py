@@ -32,12 +32,15 @@ import os
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "lib"))
 sys.path.insert(0, os.path.join(ROOT, "parts", "bonds"))
+import bodylib as bl
 import part_bonds_gh as bonds
 
 BONDS_CSV = os.path.join(ROOT, "parts", "bonds", "part_bonds.csv")
 TAXONOMY_CSV = os.path.join(ROOT, "parts", "bonds", "taxonomy_bonds.csv")
-OUT_CSV = os.path.join(ROOT, "parts", "bonds", "births_computed.csv")
+# TASKS_PRE_REAL_ESTATE.md Fix 5: one canonical path, defined once in bl.bonds_path.
+OUT_CSV = bl.bonds_path(ROOT, "births_computed.csv")
 
 MATERIALITY = 0.02   # 2% of part_total, PART_BONDS.md Sec 5
 SUSTAIN_YEARS = 3

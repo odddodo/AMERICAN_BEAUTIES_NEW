@@ -1,0 +1,14 @@
+=== 1970 (seam, measured side) ===  window[1969.0,1970.0]  csv_monthly=not wired  tests: data, level 27.1428
+  bonds.treasuries.nominal       27.1428   data,thin            width=0.0973
+  bonds.treasuries.tips          —         absent               width=0.0
+  bonds.agency_debt              3.6234    data,thin            width=0.1272
+  bonds.municipals               13.5602   data,thin            width=0.4411
+  bonds.corporate.investment_grade 19.0397   data,thin            width=0.5291
+  bonds.agency_mbs               0.4432    data,immaterial      width=0.0634
+  bonds.agency_mbs.private_label_mbs —         absent               width=0.0
+  bonds.corporate.high_yield     —         absent               width=0.0
+  bonds.abs.auto_card            —         absent               width=0.0
+  bonds.abs.clo                  —         absent               width=0.0
+  bonds.treasuries               27.1428   data,thin            width=0.0973  sigma=-0.4306 (aggregate)
+  bonds.corporate                19.0397   data,thin            width=0.1481  sigma=0.9448 (aggregate)
+  bonds.abs                      —         absent               width=0.0  sigma=0.0 (aggregate)

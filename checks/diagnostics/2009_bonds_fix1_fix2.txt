@@ -1,0 +1,14 @@
+=== 2009 bonds (Fix 1, Fix 2) ===  window[2008.0,2009.0]  csv_monthly=wired  tests: zero fresh among quarterly-backed segments; treasuries >= nominal + tips
+  bonds.treasuries.nominal       50.6550   derived,thin         width=0.3506
+  bonds.treasuries.tips          3.4274    sparse,immaterial    width=0.5694
+  bonds.agency_debt              21.6086   data,thin            width=0.5763
+  bonds.municipals               20.7881   data,thin            width=0.9795
+  bonds.corporate.investment_grade 64.5800   fresh,thin           width=0.99
+  bonds.agency_mbs               34.9387   data,thin            width=0.9831
+  bonds.agency_mbs.private_label_mbs —         absent               width=0.0
+  bonds.corporate.high_yield     5.4813    fresh,thin           width=0.99
+  bonds.abs.auto_card            27.9567   data,thin            width=0.9631
+  bonds.abs.clo                  —         absent               width=0.0
+  bonds.treasuries               54.0824   data,thin            width=0.3875  sigma=2.8143 (aggregate)
+  bonds.corporate                70.0613   data,thin            width=0.9625  sigma=-0.1143 (aggregate)
+  bonds.abs                      27.9567   data,approx,thin     width=0.9631  sigma=-4.9024 (aggregate)

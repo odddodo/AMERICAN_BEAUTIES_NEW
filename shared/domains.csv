@@ -7,8 +7,8 @@ bonds.corporate,linear,12.948395,68.811045,1.026086,4.894323,5.0,95.0,80,annual,
 bonds.corporate.high_yield,linear,0.95934,5.29946,0.479127,0.165309,5.0,95.0,5,annual,observed
 bonds.corporate.investment_grade,linear,12.929058,24.407508,1.008507,36.520448,7.5,92.5,42,annual,observed
 bonds.municipals,linear,8.90854,19.61262,3.262127,1.732891,10.0,90.0,80,annual,observed
-bonds.treasuries,linear,25.84795,98.477025,2.818136,7.123886,5.0,95.0,86,annual,mixed
-bonds.treasuries.nominal,linear,25.8735,78.7282,2.841364,25.077364,7.5,92.5,61,annual,mixed
+bonds.treasuries,linear,22.748,106.3133,1e-09,1e-09,0.0,100.0,86,annual,mixed
+bonds.treasuries.nominal,linear,22.748,106.3133,1e-09,1e-09,0.0,100.0,61,annual,mixed
 bonds.treasuries.tips,linear,0.28054,5.73337,0.180855,0.369936,5.0,95.0,3,annual,observed
 chest.heart,linear,1.3565,13.2198,3.423182,15.650182,5.0,95.0,68,annual,observed
 chest.hips,linear,31.044,118.795,13.503636,12.740909,5.0,95.0,97,annual,observed

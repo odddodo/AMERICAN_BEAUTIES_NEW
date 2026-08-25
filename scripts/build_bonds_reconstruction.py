@@ -30,10 +30,13 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
+sys.path.insert(0, os.path.join(ROOT, "lib"))
 import fetch_fred as ff
+import bodylib as bl
 
 BONDS_DIR = os.path.join(ROOT, "parts", "bonds")
-OUT_CSV = os.path.join(BONDS_DIR, "part_bonds_reconstructed.csv")
+# TASKS_PRE_REAL_ESTATE.md Fix 5: one canonical path, defined once in bl.bonds_path.
+OUT_CSV = bl.bonds_path(ROOT, "part_bonds_reconstructed.csv")
 
 RECON_SERIES_ID = "FYPUGDA188S"
 SPLICE_YEAR = 1970   # first year seg_treasuries_total has real data (verified against part_bonds.csv)

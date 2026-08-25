@@ -31,8 +31,10 @@ import part_bonds_gh as bonds
 
 BONDS_CSV = os.path.join(ROOT, "parts", "bonds", "part_bonds.csv")
 TAXONOMY_CSV = os.path.join(ROOT, "parts", "bonds", "taxonomy_bonds.csv")
-RECON_LOG = os.path.join(ROOT, "parts", "bonds", "reconciliation_log.csv")
-OUT_CSV = os.path.join(ROOT, "parts", "bonds", "parent_child_log.csv")
+# TASKS_PRE_REAL_ESTATE.md Fix 5: one canonical path, defined once in bl.bonds_path --
+# both under parts/bonds/logs/, not re-joined here.
+RECON_LOG = bl.bonds_path(ROOT, "reconciliation_log.csv")
+OUT_CSV = bl.bonds_path(ROOT, "parent_child_log.csv")
 
 FIRST_YEAR, LAST_YEAR = 1945, 2024
 

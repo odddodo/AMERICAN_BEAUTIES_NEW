@@ -10,8 +10,14 @@ separate coarser-annual/finer-monthly split, so this resolver takes no `csv_mont
 input.
 
 INPUTS
-    start        float   window start, fractional year ok (e.g. 2019.0)
-    end          float   window end (e.g. 2019.9167)
+    year         float   optional. TASKS_PRE_REAL_ESTATE.md Fix 4: the canonical
+                         check-year window -- when wired (non-None), overrides start/end
+                         for this solve with start=year-1.0, end=year (matches
+                         export_flags.py/validate.py exactly). Leave unwired for a
+                         free-form start/end window.
+    start        float   window start, fractional year ok (e.g. 2019.0). Ignored when
+                         `year` is wired.
+    end          float   window end (e.g. 2019.9167). Ignored when `year` is wired.
     csv          str     full path to part_head.csv (required, Item access)
     domains      str     full path to shared/domains.csv (required, Item access)
     sigma_table  str     full path to shared/sigma_tables.csv (required, Item access) --
@@ -208,6 +214,11 @@ def run(start, end, csv_path, domains_map, sigma_map, render_limits_map, strip_n
 # scripts/validate.py.
 segments = SEGMENTS
 if "start" in globals():
+    # TASKS_PRE_REAL_ESTATE.md Fix 4: the canonical check-year window is
+    # start=year-1.0, end=year -- see part_bonds_gh.py's own comment at the same point
+    # for the full rationale. `year` (optional) overrides start/end when wired.
+    if "year" in globals() and year is not None:
+        start, end = float(year) - 1.0, float(year)
     if start is None or end is None or not csv or not domains or not sigma_table or not render_limits:
         keys, values, flags, json, warning = [], [], [], "{}", ""
         part_scalars = bl.build_part_scalars(None, "absent")

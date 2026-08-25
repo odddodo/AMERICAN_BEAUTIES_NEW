@@ -843,6 +843,41 @@ Bonds has now passed its 2008 acceptance check (`RECIPE.md` §0's first gate) an
 verified single (§0's second gate) — **both of `RECIPE.md` §0's gates for starting real estate
 are met.** Step 5 (Rhino render) is what remains before real estate.
 
+**`TASKS_PRE_REAL_ESTATE.md` (this session) closed five engine defects that RECIPE.md §0's gates
+did not catch — all real estate would have hit in its first week as the sparse, short-history,
+event-heavy limb, and been misattributed to the new data:**
+- **Fix 1**: `fresh` was a property of the VIEW (a monthly/quarterly block's own truncated end),
+  not the RECORD — every point near a short event-window block's own end read as an unsettled
+  edge even when the annual record continued for decades, desaturating the entire bond leg
+  across 2008 and every chest event-window render across 2008 too. `bl.segment_series` now
+  always carries the annual record's own terminus alongside a truncated block.
+- **Fix 2**: frequency was decided per-SEGMENT, not per parent-child GROUP — a parent with a real
+  quarterly column could resolve a genuine quarterly point while its own child, blank in the
+  quarterly file, fell back to annual interpolation, producing a parent smaller than its own
+  children (`treasuries` 47.373 < `nominal`+`tips` 54.08 at [2008,2009]). `bl.group_series`
+  decides ONE frequency for a whole group; a partial monthly block demotes the whole group to
+  annual rather than mixing.
+- **Fix 3**: `part_bonds_gh.py`'s own `_parent_child_overrides` still called bare `bl.resolve`,
+  the exact backward-clamp escape hatch Step 2 closed everywhere else — harmless only because
+  `clamp` happens to fail the real-flag test downstream, not because the path was safe. Now
+  calls `bl.resolve_gated`; the engine gate (`validate.py`) asserts no part file calls bare
+  `bl.resolve` in executable code, ever again.
+- **Fix 4**: the GH components were driven at `start=year, end=year+1` — a year late against
+  `export_flags.py`/`validate.py`'s own `start=year-1, end=year` convention (I13: width is the
+  level *at* `end`). Each component now takes an optional `year` input that derives start/end
+  internally.
+- **Fix 5**: four bonds logs existed at two paths each (`parts/bonds/*.csv` and
+  `parts/bonds/logs/*.csv`) — byte-identical by luck, not by design, until one writer ran without
+  the other. One canonical path per generated file now (`bl.bonds_path`), stated as a general
+  rule in `RECIPE.md` §7d.
+
+All five verified in `validate.py` with dedicated, named acceptance sections
+(`fix1_fresh_is_record_property` through `fix4_year_window_convention`, plus Fix 5's own path
+canonicalisation). The eleven check years in `checks/baseline/` are **byte-identical** before and
+after all five fixes — every one of them is scoped to either the 2007–2009 quarterly window or
+pure code organisation, never touching the frozen baseline years. `validate.py`: 246 PASS, 0
+FAIL, 9 GAP.
+
 ## Open items
 
 | Item | Where |

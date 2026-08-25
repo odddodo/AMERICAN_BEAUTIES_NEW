@@ -1,0 +1,48 @@
+{"part": "head", "segments": ["crown", "eyes", "jaw", "neck"], "end": 1983.0, "fields": {"crown": {"sigma": -2.2549000000000001, "level": 8.6799999999999997, "flag": "data", "width": 0.79200000000000004, "top": 0.93823666892052737, "bottom": 0.70824051109578978, "thickness": 0.55345810250171168, "volatility": 3.9264999999999999}, "jaw": {"sigma": 0.1986, "level": 2.1499999999999999, "flag": "data", "width": 0.82679999999999998, "top": 0.84268662937460737, "bottom": 0.86294494957276091, "thickness": 0.16516479143721113, "volatility": 0.56430000000000002}, "eyes": {"sigma": -0.14849999999999999, "level": null, "flag": "absent,thin", "width": 0.0, "top": 0.0, "bottom": 0.0, "thickness": 0.0, "volatility": 0.0}, "neck": {"sigma": 0.25219999999999998, "level": 2.6000000000000001, "flag": "data", "width": 0.76970000000000005, "top": 0.7913534646450856, "bottom": 0.81707520377552034, "thickness": 0.28137710606107713, "volatility": 1.5705}}, "start": 1982.0, "part_scalars": {"part_total_flag": "absent", "part_total": null, "seg_sum": null, "residual_pct": null, "data_fraction": null}}
+data
+absent,thin
+data
+data
+0.95
+head.crown                       r0= 75.06 r1= 56.66
+head.jaw                         r0= 67.41 r1= 69.04
+head.neck                        r0= 63.31 r1= 65.37
+axial_fraction = 0.9500
+/////
+{"part": "chest", "segments": ["labor", "shoulders", "heart", "waist", "hips"], "end": 1983.0, "fields": {"waist": {"sigma": 0.0292, "level": 3.7999999999999998, "flag": "data,thin", "width": 0.46229999999999999, "top": 0.52527387030620187, "bottom": 0.5283574146099993, "thickness": 0.20000000000000001, "volatility": 3.2503000000000002}, "labor": {"sigma": 1.2814000000000001, "level": 91.700000000000003, "flag": "data,thin", "width": 0.45810000000000001, "top": 0.45550338537087254, "bottom": 0.59082219602447661, "thickness": 0.20000000000000001, "volatility": 1.5264}, "shoulders": {"sigma": 0.2626, "level": 58.433999999999997, "flag": "data,thin", "width": 0.45200000000000001, "top": 0.50387263983963515, "bottom": 0.53160750933259415, "thickness": 0.20000000000000001, "volatility": 2.1166999999999998}, "hips": {"sigma": 0.69330000000000003, "level": 37.892000000000003, "flag": "data,thin", "width": 0.1202, "top": 0.18920311947414176, "bottom": 0.26241065130909724, "thickness": 0.20000000000000001, "volatility": 1.9084000000000001}, "heart": {"sigma": 0.63590000000000002, "level": 11.417, "flag": "data,thin", "width": 0.81320000000000003, "top": 0.80206677915828761, "bottom": 0.86922151330670949, "thickness": 0.20000000000000001, "volatility": 2.3647}}, "start": 1982.0, "part_scalars": {"part_total_flag": "absent", "part_total": null, "seg_sum": null, "residual_pct": null, "data_fraction": null}}
+data,thin
+data,thin
+data,thin
+data,thin
+data,thin
+0.946667
+chest.labor                      r0= 68.33 r1= 88.62
+chest.shoulders                  r0= 75.58 r1= 79.74
+chest.heart                      r0=120.31 r1=130.38
+chest.waist                      r0= 78.79 r1= 79.25
+chest.hips                       r0= 28.38 r1= 39.36
+axial_fraction = 0.9467
+/////
+{"part": "bonds", "segments": ["treasuries", "treasuries.nominal", "treasuries.tips", "agency_debt", "municipals", "corporate", "corporate.investment_grade", "agency_mbs", "agency_mbs.private_label_mbs", "corporate.high_yield", "abs", "abs.auto_card", "abs.clo"], "end": 1983.0, "fields": {"abs": {"sigma": 0.0, "parent_seg": "", "level": 0.10059999999999999, "relation": "branch", "birth": 1987.0, "index": 0, "flag": "data,immaterial", "width": 0.01, "chain": "abs_agg", "depth": 1, "parent_chain": "", "aggregate": true, "top": 0.0, "bottom": 0.0, "thickness": 0.0, "slot": 3, "volatility": 0.0}, "treasuries": {"sigma": 0.85170000000000001, "parent_seg": "", "level": 32.317700000000002, "relation": "subdivision", "birth": 1939.0, "index": 0, "flag": "data,thin", "width": 0.15310000000000001, "chain": "treasuries_agg", "depth": 0, "parent_chain": "", "aggregate": true, "top": 0.0, "bottom": 0.0, "thickness": 0.0, "slot": -1, "volatility": 2.4946000000000002}, "abs.auto_card": {"sigma": 0.0, "parent_seg": "abs", "level": 0.10059999999999999, "relation": "ambiguous", "birth": 1987.0, "index": 0, "flag": "data,immaterial", "width": 0.01, "chain": "abs", "depth": 1, "parent_chain": "root", "aggregate": false, "top": 0.0, "bottom": 0.0, "thickness": 0.0, "slot": 3, "volatility": 0.0}, "agency_mbs.private_label_mbs": {"sigma": 0.0, "parent_seg": "agency_mbs", "level": null, "relation": "branch", "birth": null, "index": 0, "flag": "absent", "width": 0.0, "chain": "private_label_mbs", "depth": 2, "parent_chain": "agency_mbs", "aggregate": false, "top": 0.0, "bottom": 0.0, "thickness": 0.0, "slot": 0, "volatility": 0.0}, "treasuries.tips": {"sigma": 0.0, "parent_seg": "treasuries.nominal", "level": null, "relation": "ambiguous", "birth": 2011.0, "index": 1, "flag": "absent", "width": 0.0, "chain": "root", "depth": 0, "parent_chain": "", "aggregate": false, "top": 0.0, "bottom": 0.0, "thickness": 0.0, "slot": -1, "volatility": 0.0}, "agency_debt": {"sigma": -0.80710000000000004, "parent_seg": "", "level": 5.8277000000000001, "relation": "branch", "birth": 1959.0, "index": 2, "flag": "data,thin", "width": 0.18229999999999999, "chain": "root", "depth": 0, "parent_chain": "", "aggregate": false, "top": 0.32301240068929254, "bottom": 0.23778359925966377, "thickness": 0.16666666666666669, "slot": -1, "volatility": 0.70699999999999996}, "municipals": {"sigma": 0.1552, "parent_seg": "", "level": 12.3888, "relation": "subdivision", "birth": 1945.0, "index": 3, "flag": "data,thin", "width": 0.34260000000000002, "chain": "root", "depth": 0, "parent_chain": "", "aggregate": false, "top": 0.4133128767156114, "bottom": 0.42969932797643123, "thickness": 0.16666666666666669, "slot": -1, "volatility": 0.5514}, "treasuries.nominal": {"sigma": 1.2844, "parent_seg": "treasuries", "level": 32.317700000000002, "relation": "subdivision", "birth": 1939.0, "index": 0, "flag": "data,thin", "width": 0.15310000000000001, "chain": "root", "depth": 0, "parent_chain": "", "aggregate": false, "top": 0.18688183053491428, "bottom": 0.32251409337130044, "thickness": 0.16666666666666669, "slot": -1, "volatility": 2.4946000000000002}, "agency_mbs": {"sigma": 0.35620000000000002, "parent_seg": "", "level": 6.7366000000000001, "relation": "ambiguous", "birth": 1973.0, "index": 0, "flag": "data,thin", "width": 0.25919999999999999, "chain": "agency_mbs", "depth": 1, "parent_chain": "root", "aggregate": false, "top": 0.32924636941744506, "bottom": 0.36686390812238345, "thickness": 0.16666666666666669, "slot": 0, "volatility": 1.6268}, "corporate": {"sigma": -0.95750000000000002, "parent_seg": "", "level": 17.835000000000001, "relation": "subdivision", "birth": 1945.0, "index": 0, "flag": "data,thin", "width": 0.12870000000000001, "chain": "corporate_agg", "depth": 0, "parent_chain": "", "aggregate": true, "top": 0.0, "bottom": 0.0, "thickness": 0.0, "slot": -1, "volatility": 0.88580000000000003}, "corporate.investment_grade": {"sigma": 1.1646000000000001, "parent_seg": "corporate", "level": 19.430483333333331, "relation": "subdivision", "birth": 1945.0, "index": 4, "flag": "sparse,thin", "width": 0.55979999999999996, "chain": "root", "depth": 0, "parent_chain": "", "aggregate": false, "top": 0.55110200105515195, "bottom": 0.67407991183378335, "thickness": 0.16666666666666669, "slot": -1, "volatility": 0.82720000000000005}, "abs.clo": {"sigma": 0.0, "parent_seg": "abs.auto_card", "level": null, "relation": "subdivision", "birth": null, "index": 1, "flag": "absent", "width": 0.0, "chain": "abs", "depth": 1, "parent_chain": "root", "aggregate": false, "top": 0.0, "bottom": 0.0, "thickness": 0.0, "slot": 3, "volatility": 0.0}, "corporate.high_yield": {"sigma": 0.0, "parent_seg": "corporate.investment_grade", "level": 2.0716090909090905, "relation": "ambiguous", "birth": 1983.0, "index": 0, "flag": "sparse,thin", "width": 0.28060000000000002, "chain": "corporate_hy", "depth": 1, "parent_chain": "root", "aggregate": false, "top": 0.36697068283826251, "bottom": 0.36697068283826251, "thickness": 0.16666666666666669, "slot": 6, "volatility": 0.0}}, "start": 1982.0, "part_scalars": {"part_total_flag": "data", "part_total": 81.911199999999994, "seg_sum": 75.206400000000002, "residual_pct": -8.1853999999999996, "data_fraction": null}}
+data,thin
+data,thin
+absent
+data,thin
+data,thin
+data,thin
+sparse,thin
+data,thin
+absent
+sparse,thin
+data,immaterial
+data,immaterial
+absent
+0.859758
+bonds.treasuries.nominal         r0= 11.21 r1= 19.35
+bonds.agency_debt                r0= 19.38 r1= 14.27
+bonds.municipals                 r0= 24.80 r1= 25.78
+bonds.corporate.investment_grade r0= 33.07 r1= 40.44
+bonds.agency_mbs                 r0= 19.75 r1= 22.01
+bonds.corporate.high_yield       r0= 22.02 r1= 22.02
+axial_fraction = 0.8598
+/////

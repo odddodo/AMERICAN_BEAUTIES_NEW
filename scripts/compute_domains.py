@@ -92,11 +92,10 @@ PARTS = {
 # contribute those pre-record levels to the domain too, since they now actually render.
 # {domain_key: (reconstruction_csv, column)}. Only bonds.treasuries/treasuries.nominal
 # have one so far (build_bonds_reconstruction.py, FRED FYPUGDA188S 1945-69).
+# TASKS_PRE_REAL_ESTATE.md Fix 5: one canonical path, defined once in bl.bonds_path.
 RECONSTRUCT = {
-    "bonds.treasuries": (os.path.join(ROOT, "parts", "bonds", "part_bonds_reconstructed.csv"),
-                          "seg_treasuries_total"),
-    "bonds.treasuries.nominal": (os.path.join(ROOT, "parts", "bonds", "part_bonds_reconstructed.csv"),
-                                  "seg_treasuries_nominal"),
+    "bonds.treasuries": (bl.bonds_path(ROOT, "part_bonds_reconstructed.csv"), "seg_treasuries_total"),
+    "bonds.treasuries.nominal": (bl.bonds_path(ROOT, "part_bonds_reconstructed.csv"), "seg_treasuries_nominal"),
 }
 
 # Per-segment percentile overrides (AMENDMENT_03 Sec 2): the part-level p_lo/p_hi above
@@ -117,12 +116,28 @@ PERCENTILE_OVERRIDE = {
     "bonds.municipals": (10.0, 90.0),
     "bonds.corporate.investment_grade": (7.5, 92.5),
     "bonds.abs.auto_card": (7.5, 92.5),
-    # TASKS_TO_SECOND_LEG.md Task 1: both newly widened by Task 1.1/1.2 (reconstructed
-    # levels for treasuries.nominal; a real domain row for the abs aggregate, same column
-    # as abs.auto_card) and both landed just under the 0.30 threshold at the part default
-    # (5/95) -- 0.291 and 0.295 respectively. One step tighter each, per the sweep.
-    "bonds.treasuries.nominal": (7.5, 92.5),
+    # TASKS_TO_SECOND_LEG.md Task 1: bonds.abs newly widened by Task 1.2 (a real domain
+    # row for the aggregate, same column as abs.auto_card) and landed just under the
+    # 0.30 threshold at the part default (5/95) -- 0.295. One step tighter, per the sweep.
     "bonds.abs": (7.5, 92.5),
+    # TASK_FREEZE_BASELINE.md Sec 0.2 -- Dominik's call: the WWII debt peak (1946,
+    # 106.31% of GDP, from the FYPUGDA188S reconstruction) is not an outlier to be
+    # percentile-clipped, it is the largest structural fact in the early bond leg. The
+    # part default (5/95) put 1946 at hi=78.73 (width 0.99) against 1944's 82.34 (width
+    # 0.957) -- a 29% level gap rendering as a 3% width gap. True min/max (0/100) for
+    # both the aggregate and the leaf that carry the reconstructed deep history --
+    # nothing to clip against, since a WWII-magnitude debt/GDP ratio has not recurred
+    # and is exactly the outlier remap (I15) exists to show, not hide.
+    "bonds.treasuries": (0.0, 100.0),
+    "bonds.treasuries.nominal": (0.0, 100.0),
+    # NOTE: bonds.treasuries.nominal fails the I16/AMENDMENT_03 0.30 resolution test at
+    # true min/max (0.197 -- swept 2/98 too, still 0.216) -- the WWII peak so dominates
+    # the 5x range that ordinary post-1970 variation compresses below the formal
+    # threshold. This is the OPPOSITE failure mode the threshold was built to catch (an
+    # outlier-DOMINATED domain, not an outlier-BLIND one) -- known and accepted, not
+    # silently ignored; see validate.py's own known_gap and CANON.md Sec 6.5/Part 8.
+    # bonds.treasuries (the aggregate) passes at true min/max (0.308) -- narrower range,
+    # same reasoning otherwise.
 }
 
 

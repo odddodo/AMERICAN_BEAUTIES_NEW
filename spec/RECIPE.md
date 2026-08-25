@@ -219,6 +219,15 @@ mechanical instead of visual.
 > fails, that is information. Show the assertion before and after, and name the spec clause
 > authorising the change. This is the single move that makes a regression look green.
 
+**7d. A generated file has exactly one canonical path and exactly one writer.**
+(`TASKS_PRE_REAL_ESTATE.md` Fix 5.) Anything else means two answers to the same question with no
+way to tell which is current — the bond limb had four logs sitting at two paths each
+(`parts/bonds/*.csv` and `parts/bonds/logs/*.csv`), byte-identical only by luck, until one writer
+ran without the other. Define the path once — `lib/bodylib.py`'s `bonds_path(root, name)` for the
+bond limb, the equivalent for the next one — and have every reader and writer import it, not
+re-join it per call site. Real estate will generate its own logs on day one; get the convention
+right before there are two limbs' worth of them to reconcile.
+
 ---
 
 ## 8. Limb order, and what each one brings

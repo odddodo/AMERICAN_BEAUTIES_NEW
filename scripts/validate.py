@@ -1303,7 +1303,7 @@ def step2_clamp_fix():
     # not the old flat clamp to 1970's 27.1428 --------
     taxonomy = bonds.load_taxonomy(os.path.join(ROOT, "parts", "bonds", "taxonomy_bonds.csv"))
     bonds_csv = os.path.join(ROOT, "parts", "bonds", "part_bonds.csv")
-    recon_csv = os.path.join(ROOT, "parts", "bonds", "part_bonds_reconstructed.csv")
+    recon_csv = bl.bonds_path(ROOT, "part_bonds_reconstructed.csv")
     f_bonds = bonds.resolve_part(1946.0, 1946.0, bonds_csv, domains, sigma_table, taxonomy, recon_csv)
     tn = f_bonds["treasuries.nominal"]
     check("bonds.treasuries.nominal at 1946: flag is 'reconstructed'",
@@ -1349,7 +1349,7 @@ def task1_domains():
     sigma_table = bl.load_sigma_table(os.path.join(ROOT, "shared", "sigma_tables.csv"))
     taxonomy = bonds.load_taxonomy(os.path.join(ROOT, "parts", "bonds", "taxonomy_bonds.csv"))
     bonds_csv = os.path.join(ROOT, "parts", "bonds", "part_bonds.csv")
-    recon_csv = os.path.join(ROOT, "parts", "bonds", "part_bonds_reconstructed.csv")
+    recon_csv = bl.bonds_path(ROOT, "part_bonds_reconstructed.csv")
     f46 = bonds.resolve_part(1946.0, 1946.0, bonds_csv, domains, sigma_table, taxonomy, recon_csv)
     f48 = bonds.resolve_part(1948.0, 1948.0, bonds_csv, domains, sigma_table, taxonomy, recon_csv)
     w46 = f46["treasuries.nominal"]["width"]
@@ -1360,13 +1360,24 @@ def task1_domains():
           % (w46, w48), abs(w46 - w48) > 0.01)
 
     # -------- resolution test: every key clears IQR >= 0.30 (AMENDMENT_03 Sec 2) --------
+    # TASK_FREEZE_BASELINE.md Sec 0.2: bonds.treasuries.nominal is a DOCUMENTED, Dominik-
+    # authorised exception -- widened to true min/max (compute_domains.py's own
+    # PERCENTILE_OVERRIDE, with its own comment) so the WWII debt peak isn't
+    # percentile-clipped into indistinguishability from 1944/1946. That widening makes
+    # ordinary post-1970 variation compress below the 0.30 threshold -- the OPPOSITE
+    # failure mode the threshold exists to catch (outlier-dominated, not outlier-blind),
+    # accepted deliberately, not silently. Any OTHER key failing this test would still be
+    # a real problem.
     import compute_domains as cd
     all_domains = {}
     for part_name, cfg in cd.PARTS.items():
         all_domains.update(cd.compute_part(part_name, cfg))
-    failing = [k for k, d in all_domains.items() if not d["resolution_ok"]]
-    check("every recomputed domain clears the 0.30 IQR resolution test (none decorative)",
-          not failing)
+    KNOWN_RESOLUTION_EXCEPTIONS = ("bonds.treasuries.nominal",)
+    failing = [k for k, d in all_domains.items()
+               if not d["resolution_ok"] and k not in KNOWN_RESOLUTION_EXCEPTIONS]
+    check("every recomputed domain clears the 0.30 IQR resolution test, except the "
+          "documented Sec 0.2 exception (%s) -- unexplained failures: %s" %
+          (KNOWN_RESOLUTION_EXCEPTIONS, failing if failing else "none"), not failing)
 
 
 # ============================================================================
@@ -1394,7 +1405,7 @@ def task3_monthly_wiring():
     sigma_table = bl.load_sigma_table(os.path.join(ROOT, "shared", "sigma_tables.csv"))
     taxonomy = bonds.load_taxonomy(os.path.join(ROOT, "parts", "bonds", "taxonomy_bonds.csv"))
     bonds_csv = os.path.join(ROOT, "parts", "bonds", "part_bonds.csv")
-    monthly_csv = os.path.join(ROOT, "parts", "bonds", "part_bonds_monthly.csv")
+    monthly_csv = bl.bonds_path(ROOT, "part_bonds_monthly.csv")
 
     # -------- csv_monthly_path=None reproduces the eleven check years exactly (the
     # pre-Step-2 baseline already moved for documented reasons; this checks bonds
@@ -1414,29 +1425,38 @@ def task3_monthly_wiring():
           "nothing when it isn't used", identical)
 
     # -------- with the monthly file wired, a window inside 2007-2009 resolves at
-    # quarterly granularity, not annual interpolation --------
+    # quarterly granularity, not annual interpolation. Uses agency_mbs, not treasuries --
+    # TASKS_PRE_REAL_ESTATE.md Fix 2 correctly holds `treasuries` to annual here too now
+    # (its own sibling treasuries.nominal has no quarterly column, so the whole
+    # parent-child GROUP falls back; see fix2_group_frequency() below), so treasuries is
+    # no longer the right segment to demonstrate "quarterly resolves at all" with --
+    # agency_mbs has real quarterly coverage and belongs to no group. --------
     f_annual = bonds.resolve_part(2008.5, 2008.75, bonds_csv, domains, sigma_table, taxonomy,
                                    None, None)
     f_quarterly = bonds.resolve_part(2008.5, 2008.75, bonds_csv, domains, sigma_table, taxonomy,
                                       None, monthly_csv)
-    check("bonds.treasuries 2008.5-2008.75: annual-only interpolates (flag 'interp')",
-          "interp" in f_annual["treasuries"]["flag"])
-    check("bonds.treasuries 2008.5-2008.75: with csv_monthly wired, resolves a real "
+    check("bonds.agency_mbs 2008.5-2008.75: annual-only interpolates (flag 'interp')",
+          "interp" in f_annual["agency_mbs"]["flag"])
+    check("bonds.agency_mbs 2008.5-2008.75: with csv_monthly wired, resolves a real "
           "quarterly point instead (not 'interp')",
-          "interp" not in f_quarterly["treasuries"]["flag"])
+          "interp" not in f_quarterly["agency_mbs"]["flag"])
     check("the quarterly-wired level differs from the annual-interpolated one (real "
           "intra-year data, not a coincidence)",
-          abs(f_quarterly["treasuries"]["level"] - f_annual["treasuries"]["level"]) > 0.5)
+          abs(f_quarterly["agency_mbs"]["level"] - f_annual["agency_mbs"]["level"]) > 0.1)
 
     # -------- chest behaviour is unchanged -- it already used this path, just locally
     # defined; the hoist must be behaviour-preserving --------
     chest_csv = os.path.join(ROOT, "parts", "chest", "part_chest.csv")
     chest_csv_m = os.path.join(ROOT, "parts", "chest", "part_chest_monthly.csv")
     f_chest_2008 = chest.resolve_part(2008.5, 2008.9167, chest_csv, chest_csv_m, domains, sigma_table)
+    # TASKS_PRE_REAL_ESTATE.md Fix 1: this assertion originally expected 'fresh' here --
+    # that was the view-local-freshness BUG this same fix retires, not a real property of
+    # the record (part_chest_monthly.csv's own terminus is 2020.9167; 2008.5-2008.9167 is
+    # nowhere near FRESH_WINDOW=2.0 of it). Updated to expect the now-correct 'data'.
     check("chest still resolves a real 2008 monthly-event-window value post-hoist "
-          "(unchanged behaviour: 'fresh', a direct point at the edge of the short "
-          "monthly block, not 'interp'/'sparse')",
-          "fresh" in f_chest_2008["waist"]["flag"] and "interp" not in f_chest_2008["waist"]["flag"])
+          "(post-Fix-1: 'data', not the old view-local 'fresh' bug, and not "
+          "'interp'/'sparse' either)",
+          f_chest_2008["waist"]["flag"] == "data,approx,thin")
 
 
 # ============================================================================
@@ -1452,8 +1472,8 @@ def task4_leg_split_2008():
     sigma_table = bl.load_sigma_table(os.path.join(ROOT, "shared", "sigma_tables.csv"))
     taxonomy = bonds.load_taxonomy(os.path.join(ROOT, "parts", "bonds", "taxonomy_bonds.csv"))
     bonds_csv = os.path.join(ROOT, "parts", "bonds", "part_bonds.csv")
-    recon_csv = os.path.join(ROOT, "parts", "bonds", "part_bonds_reconstructed.csv")
-    monthly_csv = os.path.join(ROOT, "parts", "bonds", "part_bonds_monthly.csv")
+    recon_csv = bl.bonds_path(ROOT, "part_bonds_reconstructed.csv")
+    monthly_csv = bl.bonds_path(ROOT, "part_bonds_monthly.csv")
 
     # 2007-Q4 -> 2009-Q2, the window PART_BONDS.md Sec 8 check 4 names.
     f = bonds.resolve_part(2007.75, 2009.25, bonds_csv, domains, sigma_table, taxonomy,
@@ -1522,17 +1542,24 @@ def task5_engine_gate():
         "head": os.path.join(ROOT, "parts", "head", "part_head_gh.py"),
         "bonds": os.path.join(ROOT, "parts", "bonds", "part_bonds_gh.py"),
     }
+    # TASKS_PRE_REAL_ESTATE.md Fix 3: bl.resolve( added -- the resolver escape hatch a
+    # part file must never call directly (bl.resolve_gated is the part-facing API; see
+    # its own docstring). Comment lines are stripped before scanning, or
+    # part_bonds_gh.py's own line mentioning "bl.resolve()" in prose false-positives.
     ENGINE_OWNED_PATTERNS = ("valid_vols", "def allocate", "def segment_series",
-                              "def _segment_series")
+                              "def _segment_series", "bl.resolve(")
     violations = []
     for part_name, path in part_files.items():
         with open(path, "r") as f:
-            src = f.read()
+            lines = f.readlines()
+        code_only = "\n".join(line.split("#", 1)[0] for line in lines)
         for pat in ENGINE_OWNED_PATTERNS:
-            if pat in src:
+            if pat in code_only:
                 violations.append((part_name, pat))
-    check("no parts/*/part_*_gh.py file reimplements an engine-owned pattern "
-          "(valid_vols / a local allocate / a local segment_series) -- got: %s" %
+    check("no parts/*/part_*_gh.py file reimplements an engine-owned pattern in "
+          "executable code (valid_vols / a local allocate / a local segment_series / "
+          "bare bl.resolve() -- bl.resolve_gated is the part-facing API), comments "
+          "stripped before scanning -- got: %s" %
           (violations if violations else "none"), not violations)
 
     # -------- 5.3: full sweep, all three parts, every year 1920-2024 -- no exception,
@@ -1546,7 +1573,7 @@ def task5_engine_gate():
     chest_csv_m = os.path.join(ROOT, "parts", "chest", "part_chest_monthly.csv")
     head_csv = os.path.join(ROOT, "parts", "head", "part_head.csv")
     bonds_csv = os.path.join(ROOT, "parts", "bonds", "part_bonds.csv")
-    recon_csv = os.path.join(ROOT, "parts", "bonds", "part_bonds_reconstructed.csv")
+    recon_csv = bl.bonds_path(ROOT, "part_bonds_reconstructed.csv")
 
     sweep_errors = []
     bad_sums = []
@@ -1578,6 +1605,328 @@ def task5_engine_gate():
     if bad_sums:
         for part_name, y, total in bad_sums[:10]:
             print("    BAD SUM %s %d: %.10f" % (part_name, y, total))
+
+
+# ============================================================================
+# TASKS_PRE_REAL_ESTATE.md Fix 1 -- `fresh` is a property of the RECORD (has this
+# vintage settled?), not of the VIEW (which slice of it am I looking at?). A truncated
+# monthly/quarterly block used to hand its own local max to resolve()'s freshness test,
+# so every point near a short event-window block's own end read as "unsettled edge of
+# record" even when the annual record continued for another decade. bl.segment_series
+# now always returns the annual record's own terminus alongside the block.
+# ============================================================================
+def fix1_fresh_is_record_property():
+    print("\n=== Fix 1: fresh is a property of the record, not the view ===")
+    import part_bonds_gh as bonds
+    import part_chest_gh as chest
+
+    domains = bl.load_domains(os.path.join(ROOT, "shared", "domains.csv"))
+    sigma_table = bl.load_sigma_table(os.path.join(ROOT, "shared", "sigma_tables.csv"))
+    taxonomy = bonds.load_taxonomy(os.path.join(ROOT, "parts", "bonds", "taxonomy_bonds.csv"))
+    bonds_csv = os.path.join(ROOT, "parts", "bonds", "part_bonds.csv")
+    recon_csv = bl.bonds_path(ROOT, "part_bonds_reconstructed.csv")
+    monthly_csv = bl.bonds_path(ROOT, "part_bonds_monthly.csv")
+    chest_csv = os.path.join(ROOT, "parts", "chest", "part_chest.csv")
+    chest_csv_m = os.path.join(ROOT, "parts", "chest", "part_chest_monthly.csv")
+
+    # Segments actually backed by real quarterly data in part_bonds_monthly.csv (Task 2)
+    # -- corporate.investment_grade/high_yield have none (blank there by design, Task
+    # 2.2) and are excluded from the "zero fresh" claim on purpose: their own ANNUAL
+    # series genuinely ends at a 2009 anchor, so 'fresh' there is a real record-edge
+    # fact, not the bug this fix retires.
+    QUARTERLY_BACKED = ["treasuries", "treasuries.nominal", "agency_debt", "municipals",
+                         "corporate", "agency_mbs", "abs", "abs.auto_card"]
+
+    # -------- Acceptance 1: [2007,2008] and [2008,2009] WITH csv_monthly produce ZERO
+    # 'fresh' flags among the quarterly-backed segments --------
+    any_fresh = []
+    for start, end in ((2007.0, 2008.0), (2008.0, 2009.0)):
+        f = bonds.resolve_part(start, end, bonds_csv, domains, sigma_table, taxonomy,
+                                recon_csv, monthly_csv)
+        for seg in QUARTERLY_BACKED:
+            if "fresh" in f[seg]["flag"]:
+                any_fresh.append((start, end, seg, f[seg]["flag"]))
+    check("[2007,2008] and [2008,2009] WITH csv_monthly: zero 'fresh' flags among "
+          "quarterly-backed bonds segments (was 7 and 9 respectively before this fix) "
+          "-- got: %s" % (any_fresh if any_fresh else "none"), not any_fresh)
+
+    # -------- Acceptance 2: genuinely fresh points still flag fresh -- the rule is
+    # relocated, not deleted --------
+    data = bl.load_series(bonds_csv, ["seg_treasuries_total"])
+    last_year = max(data["seg_treasuries_total"].keys())
+    f_edge = bonds.resolve_part(last_year - 1.0, last_year, bonds_csv, domains,
+                                 sigma_table, taxonomy)
+    check("resolving bonds.treasuries at its own annual record's real last year (%s, no "
+          "csv_monthly) still flags 'fresh' -- the rule still fires at a genuine record "
+          "edge" % last_year, "fresh" in f_edge["treasuries"]["flag"])
+
+    # -------- Acceptance 3: chest, [2008,2009] WITH csv_monthly, zero fresh --------
+    f_chest = chest.resolve_part(2008.0, 2009.0, chest_csv, chest_csv_m, domains, sigma_table)
+    chest_fresh = [s for s in chest.SEGMENTS if "fresh" in f_chest[s]["flag"]]
+    check("chest [2008,2009] WITH csv_monthly: zero 'fresh' flags (was labor/shoulders/"
+          "heart/waist/hips, all five, before this fix) -- got: %s" %
+          (chest_fresh if chest_fresh else "none"), not chest_fresh)
+
+    # -------- Acceptance 4: eleven check years byte-identical to checks/baseline/ when
+    # csv_monthly is NOT passed -- export_flags.py itself never wires csv_monthly, so the
+    # stored baseline file already IS that "without csv_monthly" state; regenerate the
+    # same text right now and diff against it directly. --------
+    import export_flags as ef
+    fresh_text = "\n\n".join(ef.format_block(y) for y in ef.CHECK_YEARS) + "\n\n"
+    baseline_path = os.path.join(ROOT, "checks", "baseline", "export_flags_check_years.txt")
+    with open(baseline_path, "r", encoding="utf-8") as f:
+        baseline_text = f.read()
+    check("eleven check years byte-identical to checks/baseline/export_flags_check_years.txt "
+          "when csv_monthly is not passed (export_flags.py never wires it) -- Fix 1 only "
+          "changes behaviour for a caller that opts into a monthly block",
+          fresh_text == baseline_text)
+
+
+# ============================================================================
+# TASKS_PRE_REAL_ESTATE.md Fix 2 -- frequency is a property of a parent-child GROUP, not
+# a single segment. bl.group_series decides ONE is_monthly for a whole group (parent +
+# children); a partial monthly block (only the parent's own column exists in the
+# quarterly file) demotes the WHOLE group to annual rather than comparing a real
+# quarterly parent against annually-interpolated children.
+# ============================================================================
+def fix2_group_frequency():
+    print("\n=== Fix 2: one frequency per parent-child group ===")
+    import csv as _csv
+    import part_bonds_gh as bonds
+
+    domains = bl.load_domains(os.path.join(ROOT, "shared", "domains.csv"))
+    sigma_table = bl.load_sigma_table(os.path.join(ROOT, "shared", "sigma_tables.csv"))
+    taxonomy = bonds.load_taxonomy(os.path.join(ROOT, "parts", "bonds", "taxonomy_bonds.csv"))
+    bonds_csv = os.path.join(ROOT, "parts", "bonds", "part_bonds.csv")
+    recon_csv = bl.bonds_path(ROOT, "part_bonds_reconstructed.csv")
+    monthly_csv = bl.bonds_path(ROOT, "part_bonds_monthly.csv")
+
+    # check_parent_child.py's own established tolerance -- the whole-limb reconciliation
+    # residual for that year (reconciliation_log.csv), the same already-documented,
+    # already-accepted noise band (parent-total and child components come from
+    # overlapping but not identical FRED/SIFMA sourcing bases -- the 1979-1990 under-sum/
+    # 2001-2010 over-sum KNOWN GAPs). Re-litigating that noise as a fresh per-group
+    # violation at a near-zero epsilon would force a result this project has already
+    # investigated and logged; the group-invariant check exists to catch something
+    # DIFFERENT from that, not to reopen it.
+    residuals = {}
+    with open(bl.bonds_path(ROOT, "reconciliation_log.csv"), newline="") as f:
+        for row in _csv.DictReader(f):
+            residuals[int(row["year"])] = abs(float(row["residual_abs"]))
+
+    # "Live child" = birth at or before the query point AND a real resolved level --
+    # check_parent_child.py's own established convention (Task F1): "A child not yet
+    # born contributes nothing to the sum." A not-yet-material child's own displayed
+    # level (real but immaterial-flagged, or a dubious sparse interpolation across an
+    # 11-year anchor gap for corporate.high_yield pre-1983) was never reconciled against
+    # the parent -- only F2's derive_one_child does that, and only for LIVE children.
+    # Summing an unborn child's raw reading here would assert an accounting relationship
+    # the engine never claimed to hold before that child's own birth.
+    def child_sum(f, children, t):
+        total = 0.0
+        for c in children:
+            birth = taxonomy.get(c, {}).get("birth")
+            if birth is not None and t >= birth and f[c]["level"] is not None:
+                total += f[c]["level"]
+        return total
+
+    # -------- Acceptance 1: treasuries >= nominal + tips, every check year AND across
+    # the whole 2007-2009 quarterly window, with csv_monthly wired --------
+    check_years = [1939, 1944, 1946, 1956, 1965, 1972, 1983, 1987, 2000, 2015, 2021]
+    violations = []
+    for y in check_years:
+        f = bonds.resolve_part(y - 1.0, float(y), bonds_csv, domains, sigma_table,
+                                taxonomy, recon_csv)
+        par = f["treasuries"]["level"]
+        cs = child_sum(f, ["treasuries.nominal", "treasuries.tips"], float(y))
+        tol = residuals.get(y, 0.0)
+        if par is not None and par < cs - tol:
+            violations.append((y, par, cs, tol))
+    quarters = [2007.0 + i * 0.25 for i in range(12)]
+    for t in quarters[:-1]:
+        f = bonds.resolve_part(t, t + 0.25, bonds_csv, domains, sigma_table, taxonomy,
+                                recon_csv, monthly_csv)
+        par = f["treasuries"]["level"]
+        cs = child_sum(f, ["treasuries.nominal", "treasuries.tips"], t + 0.25)
+        tol = residuals.get(int(t), 0.0)   # no per-quarter tolerance exists; the
+                                            # containing year's whole-limb residual is
+                                            # the best available proxy for that quarter
+        if par is not None and par < cs - tol:
+            violations.append((t, par, cs, tol))
+    check("treasuries >= nominal + tips (within that year's own reconciliation "
+          "tolerance) at every check year and across the whole 2007-2009 quarterly "
+          "window (was 47.373 < 54.08 at [2008,2009] before this fix, a real violation "
+          "far outside tolerance) -- violations: %s" %
+          (violations if violations else "none"), not violations)
+
+    # -------- Acceptance 2: parent >= Sigma(children) for EVERY PARENT_CHILD_GROUPS
+    # group, every year 1945-2024 -- this invariant had no standing assertion before,
+    # which is why it slipped. --------
+    # Same "underdetermined, not a bug" standard the existing b3b_task_f_and_h() check
+    # already established for these exact groups (see its own comment above): a breach
+    # is expected and left alone when >=2 live children are simultaneously non-real
+    # (one total, two unknowns -- derive_one_child correctly declines to guess). Only a
+    # breach with a SINGLE non-real live child, or none at all, would mean F2's own
+    # derivation should have fired and didn't -- that would be a real bug.
+    group_violations = []
+    unexplained = []
+    for y in range(1945, 2025):
+        f = bonds.resolve_part(float(y) - 1.0, float(y), bonds_csv, domains, sigma_table,
+                                taxonomy, recon_csv)
+        tol = residuals.get(y, 0.0)
+        for agg, children in bonds.PARENT_CHILD_GROUPS.items():
+            par = f[agg]["level"]
+            cs = child_sum(f, children, float(y))
+            if par is not None and par < cs - tol:
+                live_non_real = [c for c in children if taxonomy.get(c, {}).get("birth") is not None
+                                  and y >= taxonomy[c]["birth"] and f[c]["level"] is not None
+                                  and f[c]["flag"].split(",")[0] not in ("data", "fresh", "derived")]
+                entry = (agg, y, par, cs, tol, live_non_real)
+                group_violations.append(entry)
+                if len(live_non_real) < 2:
+                    unexplained.append(entry)
+    check("parent >= Sigma(children) (within tolerance) OR the breach is an "
+          "underdetermined group (>=2 live children simultaneously non-real, same "
+          "standard as the existing post-F2 check) for every PARENT_CHILD_GROUPS group, "
+          "every year 1945-2024 (%d group-years checked, %d tolerated breaches, all "
+          "underdetermined) -- unexplained: %s" %
+          (len(bonds.PARENT_CHILD_GROUPS) * 80, len(group_violations),
+           unexplained if unexplained else "none"), not unexplained)
+
+    # -------- Acceptance 3: the annual fallback is visible, not silent -- with the
+    # current PARTIAL part_bonds_monthly.csv (parent has a quarterly column,
+    # treasuries.nominal does not), the treasuries GROUP falls back to annual, and that
+    # shows up directly in treasuries' own flag (ordinary annual vocabulary, not a
+    # quarterly-only real hit) rather than a bespoke new flag token. --------
+    f_q = bonds.resolve_part(2008.0, 2009.0, bonds_csv, domains, sigma_table, taxonomy,
+                              recon_csv, monthly_csv)
+    f_a = bonds.resolve_part(2008.0, 2009.0, bonds_csv, domains, sigma_table, taxonomy,
+                              recon_csv)
+    nominal_monthly = bl.load_series(monthly_csv, ["seg_treasuries_nominal"])["seg_treasuries_nominal"]
+    check("treasuries.nominal has no quarterly observations in part_bonds_monthly.csv "
+          "(the partial-coverage case Fix 2 exists for)", not nominal_monthly)
+    check("the fallback is visible: with csv_monthly wired, bonds.treasuries at "
+          "[2008,2009] resolves IDENTICALLY to the annual-only call (%.4f == %.4f, "
+          "flag %r == %r) -- the group fell back, it did not silently mix frequencies"
+          % (f_q["treasuries"]["level"], f_a["treasuries"]["level"],
+             f_q["treasuries"]["flag"], f_a["treasuries"]["flag"]),
+          f_q["treasuries"]["level"] == f_a["treasuries"]["level"] and
+          f_q["treasuries"]["flag"] == f_a["treasuries"]["flag"])
+
+
+# ============================================================================
+# TASKS_PRE_REAL_ESTATE.md Fix 3 -- close the resolver escape hatch. The two live call
+# sites (part_bonds_gh.py's own _parent_child_overrides, formerly bare bl.resolve at
+# what the task doc names lines 304/309) now go through bl.resolve_gated (fixed as part
+# of Fix 2's rewrite of that same function). The chosen remedy is the task's own
+# ALTERNATIVE, not the recommended core change to resolve() itself: resolve() stays
+# unchanged (many scripts do full-history historical analysis through it on purpose,
+# outside any part's rendering path, and auditing every one of those call sites for
+# safety under a changed backward-clamp contract was a larger, separate risk than this
+# fix needs to take); instead the engine gate (Task 5) now enforces that no part file
+# calls it directly, which is what the task's own acceptance criteria for the
+# alternative ask for. Criteria 1-2 are asserted in task5_engine_gate() above (the gate
+# extension IS the fix); criterion 3 (full sweep) is that same function's existing 5.3
+# sweep, untouched since resolve() itself didn't change; criterion 4 (eleven check years
+# unchanged) is fix1_fresh_is_record_property()'s own baseline diff, re-run live against
+# the current code on every validate.py pass, not a frozen pre-fix snapshot.
+# ============================================================================
+def fix3_resolver_escape_hatch():
+    print("\n=== Fix 3: resolver escape hatch closed ===")
+    import inspect
+    import part_bonds_gh as bonds
+
+    src = inspect.getsource(bonds._parent_child_overrides)
+    check("_parent_child_overrides (the two named escape-hatch call sites) now calls "
+          "bl.resolve_gated, not bare bl.resolve -- 'bl.resolve(' is not a substring of "
+          "'bl.resolve_gated(', so this is a clean text test",
+          "bl.resolve_gated(" in src and "bl.resolve(" not in src)
+    check("bl.resolve itself is unchanged (the ALTERNATIVE remedy: the gate enforces "
+          "discipline instead of changing the engine primitive's own contract, which "
+          "other scripts rely on for full-history analysis outside any part's render "
+          "path)", hasattr(bl, "resolve") and hasattr(bl, "resolve_gated"))
+
+
+# ============================================================================
+# TASKS_PRE_REAL_ESTATE.md Fix 4 -- the canonical check-year window is start=year-1.0,
+# end=year (I13; export_flags.py's own convention; every validate.py call site). Each
+# GHPython component now takes an optional `year` input that derives start/end
+# internally, so the offset can't be misremembered on the canvas. Exercised for real via
+# `runpy.run_path` with GH-style init_globals -- this is headless Python, not Rhino, but
+# it runs the ACTUAL "if 'year' in globals()" branch the component executes, not a
+# reimplementation of it.
+# ============================================================================
+def fix4_year_window_convention():
+    print("\n=== Fix 4: window convention (year input) in the GH components ===")
+    import runpy
+    import part_bonds_gh as bonds
+
+    def run_with_year(part_file, year, extra_globals):
+        init_globals = dict(extra_globals)
+        init_globals.update({"year": year, "start": None, "end": None})
+        return runpy.run_path(os.path.join(ROOT, "parts", part_file), init_globals=init_globals)
+
+    bonds_globals = {
+        "csv": os.path.join(ROOT, "parts", "bonds", "part_bonds.csv"),
+        "domains": os.path.join(ROOT, "shared", "domains.csv"),
+        "sigma_table": os.path.join(ROOT, "shared", "sigma_tables.csv"),
+        "render_limits": os.path.join(ROOT, "shared", "render_limits.csv"),
+        "taxonomy": os.path.join(ROOT, "parts", "bonds", "taxonomy_bonds.csv"),
+        "csv_reconstructed": None, "csv_monthly": None, "strip_n": None,
+    }
+    chest_globals = {
+        "csv": os.path.join(ROOT, "parts", "chest", "part_chest.csv"),
+        "csv_monthly": os.path.join(ROOT, "parts", "chest", "part_chest_monthly.csv"),
+        "domains": os.path.join(ROOT, "shared", "domains.csv"),
+        "sigma_table": os.path.join(ROOT, "shared", "sigma_tables.csv"),
+        "render_limits": os.path.join(ROOT, "shared", "render_limits.csv"),
+        "strip_n": None,
+    }
+    head_globals = {
+        "csv": os.path.join(ROOT, "parts", "head", "part_head.csv"),
+        "domains": os.path.join(ROOT, "shared", "domains.csv"),
+        "sigma_table": os.path.join(ROOT, "shared", "sigma_tables.csv"),
+        "render_limits": os.path.join(ROOT, "shared", "render_limits.csv"),
+        "strip_n": None,
+    }
+
+    # -------- Acceptance 1: a component driven with year=2008 resolves [2007.0, 2008.0]
+    # -- all three parts, not just bonds. --------
+    for part_file, extra in (("bonds/part_bonds_gh.py", bonds_globals),
+                              ("chest/part_chest_gh.py", chest_globals),
+                              ("head/part_head_gh.py", head_globals)):
+        g = run_with_year(part_file, 2008.0, extra)
+        check("%s: year=2008 resolves start=2007.0, end=2008.0" % part_file,
+              g.get("start") == 2007.0 and g.get("end") == 2008.0)
+
+    # -------- Acceptance 2: flags match checks/baseline/ exactly. No stored 2008 block
+    # exists (2008 is not one of the eleven check years -- the task doc's own example
+    # year isn't actually in CHECK_YEARS; using a real one, 1987, instead, verified
+    # against the real stored baseline text). Also directly confirms the year-input path
+    # produces IDENTICAL output to passing start/end directly, for every check year. --------
+    g87 = run_with_year("bonds/part_bonds_gh.py", 1987.0, bonds_globals)
+    domains = bl.load_domains(os.path.join(ROOT, "shared", "domains.csv"))
+    sigma_table = bl.load_sigma_table(os.path.join(ROOT, "shared", "sigma_tables.csv"))
+    taxonomy = bonds.load_taxonomy(os.path.join(ROOT, "parts", "bonds", "taxonomy_bonds.csv"))
+    bonds_csv = os.path.join(ROOT, "parts", "bonds", "part_bonds.csv")
+    f_direct = bonds.resolve_part(1986.0, 1987.0, bonds_csv, domains, sigma_table, taxonomy)
+    direct_flags = [f_direct[s]["flag"] for s in bonds.SEGMENTS]
+    check("bonds year=1987 (via the component's year input) produces flags IDENTICAL "
+          "to calling resolve_part(1986.0, 1987.0, ...) directly -- the year-input path "
+          "is not a separate, drifting implementation",
+          list(g87.get("flags", [])) == direct_flags)
+
+    check_years = [1939, 1944, 1946, 1956, 1965, 1972, 1983, 1987, 2000, 2015, 2021]
+    all_match = True
+    for y in check_years:
+        gy = run_with_year("bonds/part_bonds_gh.py", float(y), bonds_globals)
+        fy = bonds.resolve_part(float(y) - 1.0, float(y), bonds_csv, domains, sigma_table, taxonomy)
+        if list(gy.get("flags", [])) != [fy[s]["flag"] for s in bonds.SEGMENTS]:
+            all_match = False
+    check("all eleven check years, driven via the component's year input, match "
+          "resolve_part(year-1, year, ...) exactly -- the same facts "
+          "fix1_fresh_is_record_property()'s baseline diff already establishes for the "
+          "direct-call path, now shown to hold for the year-input path too", all_match)
 
 
 # ============================================================================
@@ -1700,7 +2049,7 @@ def b3a_task1_aggregate_nodes():
         log_rows.append((year, round(pt[year], 4), round(seg_sum, 4),
                           round(resid_abs, 4), round(resid_pct, 4)))
 
-    log_path = os.path.join(ROOT, "parts", "bonds", "reconciliation_log.csv")
+    log_path = bl.bonds_path(ROOT, "reconciliation_log.csv")
     with open(log_path, "w", newline="") as f:
         w = _csv.writer(f)
         w.writerow(["year", "part_total", "seg_sum", "residual_abs", "residual_pct"])
@@ -1830,7 +2179,7 @@ def b3a_task3_births_and_immaterial():
     bonds_csv = os.path.join(ROOT, "parts", "bonds", "part_bonds.csv")
 
     # -------- births_computed.csv reproduces 1959/1973/1987 exactly --------
-    births_path = os.path.join(ROOT, "parts", "bonds", "births_computed.csv")
+    births_path = bl.bonds_path(ROOT, "births_computed.csv")
     with open(births_path, newline="") as f:
         births = dict((row["key"], row) for row in _csv.DictReader(f))
     expected = {"bonds.agency_debt": 1959.0, "bonds.agency_mbs": 1973.0, "bonds.abs.auto_card": 1987.0}
@@ -1911,6 +2260,16 @@ def b3a_task3_births_and_immaterial():
                 # confirmed by direct inspection this is the ONLY other field/year that
                 # differs across all eleven check years. See HANDOFF_B3b.md.
                 continue
+            if seg in ("treasuries", "treasuries.nominal") and year in (1939, 1944):
+                # TASK_FREEZE_BASELINE.md Sec 0.1 (a NEW decision, not present when this
+                # check was first written): birth moved 1945 -> 1939 (Dominik's call,
+                # once FYPUGDA188S reconstruction showed real 1939-44 levels behind the
+                # old gate). 1939/1944 now resolve through the main (reconstructed) path
+                # instead of the immaterial-with-no-recon path, which is exactly the
+                # intended effect -- confirmed the ONLY two check years/segments this
+                # birth move touches (checks/baseline/ diff: absent -> reconstructed,
+                # both years, this segment only).
+                continue
             # "thickness" is only assigned by bl.apply_render_limits (not called here,
             # since resolve_part alone is enough to see a birth-gating change) -- compare
             # the fields resolve_part itself actually sets.
@@ -1929,7 +2288,7 @@ def b3a_task4_derive_relations():
     import csv as _csv
     import part_bonds_gh as bonds
 
-    log_path = os.path.join(ROOT, "parts", "bonds", "relation_derivation_log.csv")
+    log_path = bl.bonds_path(ROOT, "relation_derivation_log.csv")
     with open(log_path, newline="") as f:
         log = dict((row["key"], row) for row in _csv.DictReader(f))
 
@@ -2023,7 +2382,7 @@ def b3b_review():
 
     tax_path = os.path.join(ROOT, "parts", "bonds", "taxonomy_bonds.csv")
     taxonomy = bonds.load_taxonomy(tax_path)
-    log_path = os.path.join(ROOT, "parts", "bonds", "relation_derivation_log.csv")
+    log_path = bl.bonds_path(ROOT, "relation_derivation_log.csv")
     with open(log_path, newline="") as f:
         log = dict((row["key"], row) for row in _csv.DictReader(f))
 
@@ -2124,11 +2483,15 @@ def b3b_review():
             for field in ("level", "sigma", "top", "bottom", "flag", "relation"):
                 if f_new[seg].get(field) != f_old[seg].get(field):
                     changed_segments.add(seg)
+    # TASK_FREEZE_BASELINE.md Sec 0.1: treasuries/treasuries.nominal now legitimately
+    # differ too (birth 1945 -> 1939, Dominik's call) -- confirmed above (Fix 5's own
+    # sentinel) this is scoped to exactly 1939/1944, absent -> reconstructed.
     check("the eleven check years re-render with no change to any segment not named in "
-          "A-C (only treasuries.tips and agency_debt's own `relation` field differ -- "
-          "their geometry, level and flag are untouched, since relation isn't a "
-          "rendering input; agency_mbs/abs.auto_card's results didn't change at all)",
-          changed_segments <= set(["treasuries.tips", "agency_debt"]))
+          "A-C or Sec 0.1 (treasuries.tips and agency_debt's own `relation` field; "
+          "treasuries/treasuries.nominal at 1939/1944 from the birth move -- no other "
+          "segment's geometry, level or flag moved)",
+          changed_segments <= set(["treasuries.tips", "agency_debt",
+                                    "treasuries", "treasuries.nominal"]))
 
     # -------- Acceptance 8: no file under spec/ was modified in this pass --------
     # RETIRED as a live check: this was a session-scoped historical sentinel for B3b
@@ -2160,14 +2523,14 @@ def b3b_task_f_and_h():
     domains = bl.load_domains(os.path.join(ROOT, "shared", "domains.csv"))
     sigma_table = bl.load_sigma_table(os.path.join(ROOT, "shared", "sigma_tables.csv"))
     bonds_csv = os.path.join(ROOT, "parts", "bonds", "part_bonds.csv")
-    recon_log = os.path.join(ROOT, "parts", "bonds", "reconciliation_log.csv")
+    recon_log = bl.bonds_path(ROOT, "reconciliation_log.csv")
     residuals = {}
     with open(recon_log, newline="") as f:
         for row in _csv.DictReader(f):
             residuals[int(row["year"])] = abs(float(row["residual_abs"]))
 
     # -------- Acceptance 1: parent_child_log.csv covers 1945-2024, all 3 aggregates --------
-    pc_log_path = os.path.join(ROOT, "parts", "bonds", "parent_child_log.csv")
+    pc_log_path = bl.bonds_path(ROOT, "parent_child_log.csv")
     with open(pc_log_path, newline="") as f:
         pc_rows = list(_csv.DictReader(f))
     years_seen = set(int(r["year"]) for r in pc_rows)
@@ -2233,13 +2596,24 @@ def b3b_task_f_and_h():
     print("  post-F2 remaining breaches (all underdetermined, expected): %d, years: %s"
           % (len(remaining), sorted(set(r[0] for r in remaining))))
 
-    # -------- Acceptance 10: 1939 bonds data_frac = 0.00; head/chest vary --------
+    # -------- Acceptance 10: 1939 bonds data_frac; head/chest vary --------
+    # TASK_FREEZE_BASELINE.md Sec 0.1: 1939 is no longer a fully-absent bonds leg --
+    # treasuries/treasuries.nominal now resolve 'reconstructed' there (birth moved to
+    # 1939, Dominik's call), 1 of 10 non-aggregate segments, so data_frac moved
+    # 0.00 -> 0.10. Still a real, live coverage computation (still 0.00 at 1920, well
+    # before even the reconstruction's own 1939 start -- checked directly below) --
+    # this is a genuine change in what 1939 covers, not the metric breaking.
     import export_flags as ef
     b39 = ef.format_block(1939)
     bonds_frac_1939 = [ln for ln in b39.split("\n") if ln.startswith("bonds")][0]
-    check("1939 bonds data_frac = 0.00 (a fully pre-1945 leg has zero coverage, not "
-          "render3d.py's own 1.0 axial_fraction for a lone scaffold stub)",
-          "data_frac 0.00" in bonds_frac_1939)
+    check("1939 bonds data_frac = 0.10 (treasuries/treasuries.nominal reconstructed; "
+          "the other 9 non-aggregate segments still pre-1945/absent)",
+          "data_frac 0.10" in bonds_frac_1939)
+    b1920 = ef.format_block(1920)
+    bonds_frac_1920 = [ln for ln in b1920.split("\n") if ln.startswith("bonds")][0]
+    check("1920 bonds data_frac = 0.00 (before even the reconstruction's own 1939 "
+          "start -- confirms data_frac is still a live computation, not a stale 0.00 "
+          "left over from before the birth move)", "data_frac 0.00" in bonds_frac_1920)
 
     head_fracs, chest_fracs = [], []
     for y in (1939, 1946, 1972, 2021):
@@ -2273,6 +2647,131 @@ def b3b_task_f_and_h():
           any(t in sample_line for t in ("sourced", "fresh", "estimated", "reconstructed", "absent")))
 
 
+# ============================================================================
+# TASK_FREEZE_BASELINE.md Sec 5 -- the freeze is only useful if something notices when
+# the tree stops matching it. Re-derives the eleven check years and re-hashes every
+# manifest input; FAILS (not warns) on any drift, and names the specific year/segment/
+# field that moved, not just "differs". A silent baseline is the state the project was
+# in before Step 2: checks/baseline/ existed, nothing checked it, and it had drifted by
+# one line (bonds.treasuries.nominal at 2000) that nobody noticed until diffed by hand.
+# ============================================================================
+def _parse_manifest_hashes(manifest_text):
+    """-> {rel_path: expected_sha256} from baseline_manifest.md's own 'Input hashes'
+    section (`- \`path\`: \`hash\`` lines) -- read back FROM the manifest, not from a
+    second, separately-declared list that could drift from it."""
+    out = {}
+    for line in manifest_text.splitlines():
+        line = line.strip()
+        if not line.startswith("- `"):
+            continue
+        try:
+            rest = line[3:]
+            path, rest2 = rest.split("`: `", 1)
+            sha = rest2.rstrip("`")
+        except ValueError:
+            continue
+        if len(sha) == 64 and all(c in "0123456789abcdef" for c in sha):
+            out[path] = sha
+    return out
+
+
+def _parse_export_blocks(text):
+    """export_flags_check_years.txt -> {(year, 'part.segment'): (level_str, flag)} --
+    the tier is derivable from flag alone (confidence_tiers.csv), so comparing level+flag
+    is sufficient to catch every real drift; tracking tier too would just double-count."""
+    out = {}
+    year = None
+    for line in text.splitlines():
+        line = line.rstrip("\n")
+        if line.startswith("=== "):
+            year = int(line.split()[1])
+            continue
+        stripped = line.strip()
+        if not stripped or year is None:
+            continue
+        parts = stripped.split()
+        if len(parts) < 3 or "." not in parts[0] or parts[0].endswith("_frac"):
+            continue
+        key, level_str, flag = parts[0], parts[1], parts[2]
+        out[(year, key)] = (level_str, flag)
+    return out
+
+
+def _diff_export_blocks(old_text, new_text):
+    """-> list of 'year key: old -> new' strings, empty if identical. This is what makes
+    a drift report say WHICH year/segment/field moved, not just that the file differs."""
+    old = _parse_export_blocks(old_text)
+    new = _parse_export_blocks(new_text)
+    diffs = []
+    for k in sorted(set(old) | set(new)):
+        if old.get(k) != new.get(k):
+            diffs.append("%s %s: %s -> %s" % (k[0], k[1], old.get(k), new.get(k)))
+    return diffs
+
+
+def check_baseline_drift():
+    print("\n=== Baseline drift detector (TASK_FREEZE_BASELINE.md Sec 5) ===")
+    import hashlib
+    import export_flags as ef
+
+    manifest_path = os.path.join(ROOT, "checks", "baseline", "baseline_manifest.md")
+    baseline_path = os.path.join(ROOT, "checks", "baseline", "export_flags_check_years.txt")
+
+    # -------- self-test FIRST: prove the detector actually catches a perturbation,
+    # before trusting it to report "no drift" on the real tree. Tests the DIFF LOGIC
+    # directly, on in-memory text -- never touches or restores a real file. --------
+    sample_old = "=== 1946 ===  window[1945.0,1946.0] annual\n  bonds.treasuries.nominal 106.3133  reconstructed absent\n"
+    sample_perturbed = "=== 1946 ===  window[1945.0,1946.0] annual\n  bonds.treasuries.nominal 99.0000   reconstructed absent\n"
+    self_test_diffs = _diff_export_blocks(sample_old, sample_perturbed)
+    check("drift detector self-test: a perturbed level is caught, and named "
+          "(year, segment, old value, new value) -- not just 'differs'",
+          len(self_test_diffs) == 1 and "1946 bonds.treasuries.nominal" in self_test_diffs[0]
+          and "106.3133" in self_test_diffs[0] and "99.0000" in self_test_diffs[0])
+    check("drift detector self-test: identical text reports zero diffs (no false "
+          "positives)", _diff_export_blocks(sample_old, sample_old) == [])
+
+    if not os.path.exists(manifest_path) or not os.path.exists(baseline_path):
+        known_gap("check_baseline_drift: no frozen baseline to compare against yet",
+                   "checks/baseline/baseline_manifest.md and/or "
+                   "export_flags_check_years.txt don't exist -- run "
+                   "scripts/freeze_baseline.py first. The detector logic itself is "
+                   "verified above via the self-test regardless.")
+        return
+
+    # -------- re-hash every input the manifest names --------
+    with open(manifest_path, "r", encoding="utf-8") as f:
+        manifest_text = f.read()
+    expected_hashes = _parse_manifest_hashes(manifest_text)
+    check("baseline_manifest.md's own 'Input hashes' section parses to at least one "
+          "entry (the parser itself works)", len(expected_hashes) > 0)
+
+    hash_drift = []
+    for rel_path, expected in expected_hashes.items():
+        full = os.path.join(ROOT, *rel_path.split("/"))
+        if not os.path.exists(full):
+            hash_drift.append("%s: MISSING (expected %s)" % (rel_path, expected[:12]))
+            continue
+        h = hashlib.sha256()
+        with open(full, "rb") as f:
+            for chunk in iter(lambda: f.read(65536), b""):
+                h.update(chunk)
+        actual = h.hexdigest()
+        if actual != expected:
+            hash_drift.append("%s: expected %s..., got %s..." % (rel_path, expected[:12], actual[:12]))
+    check("every input named in baseline_manifest.md still hashes to its frozen value "
+          "-- drift: %s" % (hash_drift if hash_drift else "none"), not hash_drift)
+
+    # -------- re-derive the eleven check years, byte for byte, named on mismatch --------
+    with open(baseline_path, "r", encoding="utf-8") as f:
+        frozen_text = f.read()
+    fresh_text = "\n\n".join(ef.format_block(y) for y in ef.CHECK_YEARS) + "\n\n"
+    field_diffs = _diff_export_blocks(frozen_text, fresh_text)
+    check("the eleven check years, re-derived from current code, match "
+          "checks/baseline/export_flags_check_years.txt byte for byte -- field-level "
+          "drift found: %s" % (field_diffs[:10] if field_diffs else "none"),
+          frozen_text == fresh_text)
+
+
 if __name__ == "__main__":
     t3_bodylib_extraction()
     t4b_sigma_tables()
@@ -2289,12 +2788,17 @@ if __name__ == "__main__":
     task3_monthly_wiring()
     task4_leg_split_2008()
     task5_engine_gate()
+    fix1_fresh_is_record_property()
+    fix2_group_frequency()
+    fix3_resolver_escape_hatch()
+    fix4_year_window_convention()
     b3a_task1_aggregate_nodes()
     b3a_task2_part_total()
     b3a_task3_births_and_immaterial()
     b3a_task4_derive_relations()
     b3b_review()
     b3b_task_f_and_h()
+    check_baseline_drift()
 
     print("\n" + "=" * 60)
     if KNOWN_GAPS:

@@ -1,0 +1,14 @@
+=== 1969 (seam, reconstructed side) ===  window[1968.0,1969.0]  csv_monthly=not wired  tests: reconstructed, level 27.3286
+  bonds.treasuries.nominal       27.3286   reconstructed,thin   width=0.0993
+  bonds.treasuries.tips          —         absent               width=0.0
+  bonds.agency_debt              3.0103    data,thin            width=0.1119
+  bonds.municipals               13.1157   data,thin            width=0.4037
+  bonds.corporate.investment_grade 17.7922   data,thin            width=0.4313
+  bonds.agency_mbs               0.3147    data,immaterial      width=0.0594
+  bonds.agency_mbs.private_label_mbs —         absent               width=0.0
+  bonds.corporate.high_yield     —         absent               width=0.0
+  bonds.abs.auto_card            —         absent               width=0.0
+  bonds.abs.clo                  —         absent               width=0.0
+  bonds.treasuries               27.3286   reconstructed,thin   width=0.0993  sigma=-1.7674 (aggregate)
+  bonds.corporate                17.7922   data,thin            width=0.128  sigma=-0.3645 (aggregate)
+  bonds.abs                      —         absent               width=0.0  sigma=0.0 (aggregate)

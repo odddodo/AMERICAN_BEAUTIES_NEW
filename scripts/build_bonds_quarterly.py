@@ -39,10 +39,13 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
+sys.path.insert(0, os.path.join(ROOT, "lib"))
 import fetch_fred as ff
+import bodylib as bl
 
 BONDS_DIR = os.path.join(ROOT, "parts", "bonds")
-OUT_CSV = os.path.join(BONDS_DIR, "part_bonds_monthly.csv")
+# TASKS_PRE_REAL_ESTATE.md Fix 5: one canonical path, defined once in bl.bonds_path.
+OUT_CSV = bl.bonds_path(ROOT, "part_bonds_monthly.csv")
 
 WINDOW_START, WINDOW_END = 2007.0, 2009.75   # 2007-Q1 .. 2009-Q4 inclusive, wider than
                                               # the spec's 2007-12->2009-06 for lead-in/out

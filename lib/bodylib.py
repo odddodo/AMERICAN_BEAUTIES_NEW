@@ -10,6 +10,27 @@ GHPython-compatible: no f-strings, no walrus operator.
 """
 import csv as _csv
 import math as _math
+import os as _os
+
+# TASKS_PRE_REAL_ESTATE.md Fix 5 -- one canonical path per generated CSV, defined ONCE,
+# not re-joined at every call site (four scripts drifting to two different locations for
+# the same four bonds logs is exactly the failure this constant exists to stop). Logs
+# live under parts/bonds/logs/; the two Step-2/Task-2 generated inputs live directly
+# under parts/bonds/, alongside the hand-built part_bonds.csv they extend.
+BONDS_LOG_FILES = ("births_computed.csv", "parent_child_log.csv",
+                    "reconciliation_log.csv", "relation_derivation_log.csv")
+
+
+def bonds_path(root, name):
+    """-> the one canonical path for a generated bonds file. `root` is the caller's own
+    ROOT (each script/component computes its own; bodylib has no opinion on where the
+    tree lives). `name` in BONDS_LOG_FILES resolves under parts/bonds/logs/; anything
+    else (part_bonds_reconstructed.csv, part_bonds_monthly.csv, ...) resolves directly
+    under parts/bonds/. RECIPE.md Sec 7: a generated file has exactly one canonical path
+    and exactly one writer."""
+    if name in BONDS_LOG_FILES:
+        return _os.path.join(root, "parts", "bonds", "logs", name)
+    return _os.path.join(root, "parts", "bonds", name)
 
 
 def load_series(path, seg_cols, period_col="period"):
@@ -50,19 +71,73 @@ def blocks(series, gap=0.5):
 
 
 def segment_series(key, start, end, data, mdata):
-    """-> (series, is_monthly). TASKS_TO_SECOND_LEG.md Task 3: hoisted from
+    """-> (series, is_monthly, terminus). TASKS_TO_SECOND_LEG.md Task 3: hoisted from
     part_chest_gh.py's own `_segment_series` (Task E precedent) so bonds gets the same
     monthly-event-window override instead of a second, drifting copy -- RECIPE.md Sec 0
     /I2's "one engine, no per-part special cases." Prefers a monthly block (from `mdata`,
     e.g. part_bonds_monthly.csv's quarterly rows) over the annual `data` series when BOTH
     `start` and `end` fall inside the same contiguous block; otherwise the annual
-    series."""
+    series.
+
+    `terminus` (TASKS_PRE_REAL_ESTATE.md Fix 1) is ALWAYS the annual record's own last
+    observation (`max(data[key].keys())`), even when a monthly block is returned:
+    freshness is a property of the RECORD (has this vintage settled?), not of the VIEW
+    (which slice am I looking at?). Handing a truncated block's own max to resolve()'s
+    data_or_fresh mislabels an interior high-resolution window as an unsettled edge --
+    e.g. every point from 2007.75 onward inside part_bonds_monthly.csv (which ends
+    2009.75) read 'fresh' under the old behaviour, desaturating the entire bond leg
+    across 2008. `data.get(key)` can be empty/missing -- None then, matching resolve()'s
+    own 'no terminus available' default."""
+    terminus = max(data[key].keys()) if data.get(key) else None
     if mdata is not None:
         for lo, hi in blocks(mdata[key]):
             if lo <= start <= hi and lo <= end <= hi:
                 sub = dict((k, v) for k, v in mdata[key].items() if lo <= k <= hi)
-                return sub, True
-    return data[key], False
+                return sub, True, terminus
+    return data[key], False, terminus
+
+
+def group_series(keys, start, end, data, mdata):
+    """-> {key: (series, is_monthly, terminus)} for every key in `keys`, ALL sharing one
+    is_monthly decision. TASKS_PRE_REAL_ESTATE.md Fix 2: frequency is a property of a
+    parent-child GROUP, not a single segment. Deciding it per-key (plain
+    `segment_series`, called independently for a parent and its children) let one column
+    resolve from a real quarterly block while its sibling fell back to interpolated
+    annual data, so `parent >= children` was being checked across two disagreeing views
+    of the same window -- e.g. `treasuries` (has a quarterly column) reading a real Q3
+    2009 point while `treasuries.nominal` (blank in the quarterly file) was still
+    smeared across the whole calendar year, producing a parent SMALLER than its own
+    children.
+
+    Monthly is used for the group only if EVERY key in it has a monthly block covering
+    [start, end]; if any one doesn't, EVERY key falls back to annual -- a partial
+    monthly block is worse than none, because it silently produces an arithmetic
+    contradiction rather than a visible gap. `mdata=None` always means annual for the
+    whole group.
+
+    `terminus` stays PER-KEY even under one shared frequency decision (Fix 1): different
+    columns in one group can have genuinely different annual record lengths, and
+    freshness is a property of each one's own record."""
+    def _covers(key):
+        series = mdata.get(key) if mdata is not None else None
+        if not series:
+            return False
+        return any(lo <= start <= hi and lo <= end <= hi for lo, hi in blocks(series))
+
+    use_monthly = mdata is not None and all(_covers(k) for k in keys)
+
+    out = {}
+    for key in keys:
+        terminus = max(data[key].keys()) if data.get(key) else None
+        if use_monthly:
+            for lo, hi in blocks(mdata[key]):
+                if lo <= start <= hi and lo <= end <= hi:
+                    sub = dict((k, v) for k, v in mdata[key].items() if lo <= k <= hi)
+                    out[key] = (sub, True, terminus)
+                    break
+        else:
+            out[key] = (data[key], False, terminus)
+    return out
 
 
 FRESH_WINDOW = 2.0   # AMENDMENT_06_PALETTE_CONFIDENCE.md Sec 2: a 'data' point within this
@@ -72,20 +147,37 @@ FRESH_WINDOW = 2.0   # AMENDMENT_06_PALETTE_CONFIDENCE.md Sec 2: a 'data' point 
                       # year, not hand-tagged per segment.
 
 
-def resolve(series, t, fresh_window=FRESH_WINDOW):
+def resolve(series, t, fresh_window=FRESH_WINDOW, terminus=None):
     """-> (value, flag). flag in data|fresh|interp|sparse|clamp|none (I5).
+
+    ENGINE-INTERNAL primitive, not the part-facing API (TASKS_PRE_REAL_ESTATE.md Fix 3).
+    Still clamps BACKWARD before a series' own first observation -- a part file must
+    call `resolve_gated` instead, which closes that path (honest 'absent', or
+    'reconstructed' from a real sourced series, never a fabricated hold-backward). This
+    function exists for `resolve_gated`'s own interior/forward delegation and for
+    scripts doing historical analysis across a full series on purpose. The engine gate
+    (`validate.py`'s `task5_engine_gate`) asserts no `parts/*/part_*_gh.py` file calls
+    it directly.
 
     `fresh` is a refinement of `data`, never of `clamp`: a point querying exactly onto a
     real observation, within `fresh_window` years of that series' own most recent point,
     is fresh (real, sourced, provisional) -- distinct from `clamp` past the true series
     end, which stays `absent`-tier black (genuinely off the record, not merely unsettled).
+
+    `terminus` (TASKS_PRE_REAL_ESTATE.md Fix 1): freshness is a property of the RECORD,
+    not of whatever slice of it `series` happens to be. Default None preserves today's
+    behaviour exactly (falls back to this series' own `ts[-1]`) -- every caller that
+    doesn't opt in is unaffected. A caller resolving a truncated block (e.g.
+    bl.segment_series' monthly override) should pass the annual record's own terminus so
+    an interior high-resolution window is never mistaken for the record's unsettled edge.
     """
     if not series:
         return None, "none"
     ts = sorted(series.keys())
+    record_end = terminus if terminus is not None else ts[-1]
 
     def data_or_fresh(tt):
-        return "fresh" if tt >= ts[-1] - fresh_window else "data"
+        return "fresh" if tt >= record_end - fresh_window else "data"
 
     if t <= ts[0]:
         return series[ts[0]], (data_or_fresh(ts[0]) if t == ts[0] else "clamp")
@@ -99,7 +191,7 @@ def resolve(series, t, fresh_window=FRESH_WINDOW):
     return series[lo] + frac * (series[hi] - series[lo]), ("interp" if (hi - lo) <= 2 else "sparse")
 
 
-def resolve_gated(series, t, reconstruct=None, fresh_window=FRESH_WINDOW):
+def resolve_gated(series, t, reconstruct=None, fresh_window=FRESH_WINDOW, terminus=None):
     """-> (value, flag). CANON.md Part 8 step 2 / Sec 4.2's clamp-conflation fix: `resolve()`
     treats a query before a series' own first observation identically to one past its last --
     both return `clamp`, both render `absent`-tier black -- but a backward clamp does NOT skip
@@ -120,7 +212,11 @@ def resolve_gated(series, t, reconstruct=None, fresh_window=FRESH_WINDOW):
     `reconstruct` covers that point (interpolated within `reconstruct` via the same resolve()
     machinery), returns that value flagged 'reconstructed'. Otherwise a pre-record query
     returns (None, 'absent') -- honest, not a fabricated clamp -- matching a segment's own
-    birth gate ("doesn't exist yet" rather than "clamped to the first value")."""
+    birth gate ("doesn't exist yet" rather than "clamped to the first value").
+
+    `terminus` (TASKS_PRE_REAL_ESTATE.md Fix 1): passed straight through to resolve() for
+    the interior/forward case -- see resolve()'s own docstring. Not applied to the
+    `reconstruct` lookups, which have their own, much older and already-settled record."""
     if not series:
         if reconstruct:
             return resolve(reconstruct, t, fresh_window)
@@ -131,7 +227,7 @@ def resolve_gated(series, t, reconstruct=None, fresh_window=FRESH_WINDOW):
             v, _ = resolve(reconstruct, t, fresh_window)
             return v, "reconstructed"
         return None, "absent"
-    return resolve(series, t, fresh_window)
+    return resolve(series, t, fresh_window, terminus)
 
 
 def window(t, events, w_min=3.0, w_max=13.0, w_k=0.6):

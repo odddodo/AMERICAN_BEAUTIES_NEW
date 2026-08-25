@@ -1,0 +1,6 @@
+=== 2009 chest (Fix 1) ===  window[2008.0,2009.0]  csv_monthly=wired  tests: zero fresh
+  chest.labor                    92.2000   data,thin            width=0.5105
+  chest.shoulders                57.4390   data,thin            width=0.4141
+  chest.heart                    10.2630   data,thin            width=0.7257
+  chest.waist                    0.0000    data,thin            width=0.0474
+  chest.hips                     77.1050   data,thin            width=0.5224

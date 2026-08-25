@@ -1,0 +1,14 @@
+=== leg split (the gate's own window) ===  window[2007.9167,2009.5]  csv_monthly=wired  tests: treasuries positive, abs negative
+  bonds.treasuries.nominal       47.4483   sparse,approx,thin   width=0.316
+  bonds.treasuries.tips          3.5970    sparse,immaterial    width=0.5974
+  bonds.agency_debt              19.3822   data,approx,thin     width=0.5207
+  bonds.municipals               21.1077   data,approx,thin     width=0.9849
+  bonds.corporate.investment_grade 64.5800   clamp,approx,thin    width=0.99
+  bonds.agency_mbs               36.6641   data,approx,thin     width=0.9886
+  bonds.agency_mbs.private_label_mbs —         absent               width=0.0
+  bonds.corporate.high_yield     5.4813    clamp,approx,thin    width=0.99
+  bonds.abs.auto_card            25.1933   data,approx,thin     width=0.8987
+  bonds.abs.clo                  —         absent               width=0.0
+  bonds.treasuries               58.3760   interp,approx,thin   width=0.4337  sigma=2.8172 (aggregate)
+  bonds.corporate                69.4306   interp,approx,thin   width=0.9563  sigma=-0.4773 (aggregate)
+  bonds.abs                      25.1933   data,approx,thin     width=0.8987  sigma=-6.0306 (aggregate)

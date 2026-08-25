@@ -47,7 +47,8 @@ BONDS_CSV = os.path.join(ROOT, "parts", "bonds", "part_bonds.csv")
 # 1945-69, FRED FYPUGDA188S) so this export reflects the best available state, not the
 # honest-but-avoidable 'absent' fallback. Task 3's csv_monthly is NOT wired here -- none
 # of the eleven check years falls inside its 2007-2009 quarterly window.
-BONDS_CSV_RECONSTRUCTED = os.path.join(ROOT, "parts", "bonds", "part_bonds_reconstructed.csv")
+# TASKS_PRE_REAL_ESTATE.md Fix 5: one canonical path, defined once in bl.bonds_path.
+BONDS_CSV_RECONSTRUCTED = bl.bonds_path(ROOT, "part_bonds_reconstructed.csv")
 
 
 def load_confidence_tiers():
