@@ -1,6 +1,7 @@
 # RECIPE — how to build a limb
 
-Read `CANON.md` first. This file is the ordered procedure, with the failure each step prevents.
+Read `PRINCIPLES.md` and `CONTRACT.md` first. This file is the ordered procedure, with the
+failure each step prevents.
 
 Every rule here was paid for. Where a step looks fussy, the note says what broke without it.
 
@@ -287,3 +288,8 @@ The short list. Each cost at least one session.
 13. **A segment with too few observations** silently disabling a check that depends on it.
 14. **Thickness falling back to equal shares** because `MIN_OBS` is unreachable at that
     frequency — check it, don't assume it.
+15. **A segment whose real observations are more than ~2 years apart cannot carry a taper.**
+    `bl.blocks()` places each point in its own block and no window finds two points to
+    difference; sigma stays 0.0 and `top == bottom`. A segment that cannot taper silently
+    disables any check depending on it. Establish observation spacing per segment during the
+    §2 column inventory, before building.
