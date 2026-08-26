@@ -51,7 +51,7 @@ Never reverse these.
 
 | # | Invariant |
 |---|---|
-| **I1** | **Ratios, never nominal.** $97B (1928) vs $14.7T (2008) is meaningless; their ÷GDP ratios are not. Universal denominator = nominal GDP. *Exception: the head is in percentage points.* |
+| **I1** | **Ratios, never nominal.** $97B (1928) vs $14.7T (2008) is meaningless; their ÷GDP ratios are not. Universal denominator = nominal GDP. *Exception: the head is in percentage points. Exception: the notation reconciliation test (6.1) runs pre-denominator — I1 governs rendering, not that test.* |
 | **I2** | **Three moments, one grammar.** width = level · taper = standardised change · thickness/length = volatility. Every segment of every part. |
 | **I3** | **Fixed frame.** Total chest height and limb length are constant. Only proportions move. Sizing the body by nominal GDP destroys cross-era comparability. |
 | **I4** | **Provenance over completeness.** Never fabricate. A blank cell plus a flag beats a plausible guess. Every value traces to a named source and vintage. |
@@ -884,9 +884,9 @@ FAIL, 9 GAP.
 |---|---|
 | `MIN_OBS = 24` unreachable for annual data — **thickness dead outside the head** | 2.6 |
 | ~~`clamp` conflates data wall with stale feed~~ — **FIXED**, `resolve_gated` + real `reconstructed` sourcing for bonds.treasuries | 4.2 |
-| `relation` decorative, not wired to topology | 6.1 |
-| ~~`part_bonds_monthly.csv` missing~~ — **FIXED**, quarterly 2007-Q1→2009-Q4, `build_bonds_quarterly.py` (Task 2). The 2008 gate now **passes** — see §5.4's finding | step 3 below |
-| `abs.clo`, `agency_mbs.private_label_mbs` absent — no clean source | the latter is likely the 1979–90 under-sum (5–8.6%) and is what tore in 2008 |
+| `relation` decorative, not wired to topology | 6.1. **Parallel blocker with the row below**: `PART_BONDS.md` §4 nominates high yield as the case proving notation does real work, not just labelling — that proof needs the dash→circle transition to be *visible*. Even with perfect HY data, unwired notation means the test case cannot deliver its stated payload. Two rows, one blocked claim. |
+| **`part_bonds_monthly.csv` child columns: BLOCKED ON DATA — not amended.** `TASK_BONDS_MONTHLY_GATE.md`: `seg_corporate_hy`/`seg_corporate_ig` cannot be fetched at quarterly (or any) resolution — confirmed live this session against SIFMA's own "US Corporate Bonds Statistics" and "Research Quarterly: Fixed Income — Outstanding" pages: IG/HY is split for issuance and trading only; outstanding is reported as one combined corporate total. Check 4 as written (§8) still cannot run. The earlier "passes, not as worded" note below (step 3) used `abs` as a substitute for `corporate.high_yield` — that substitute is contaminated (see the over-sum row two below) and is retracted, not extended. See `parts/bonds/GATE_2008_STATUS.md`. | step 3 below |
+| `abs.clo`, `agency_mbs.private_label_mbs` absent — no clean source | the latter is likely the 1979–90 under-sum (5–8.6%) and is what tore in 2008. A real quarterly proxy (FRED `BOGZ1FL673065105Q`, "Issuers of ABS; 1-4 Family Residential Mortgages; Asset") was found this session (~$2.29T / 15.9% of GDP at 2007-Q1) but not populated: its issuer sector is the same "Issuers of ABS" aggregate `IABSDSL` already totals for `seg_abs_auto_card`, so adding it as a new column would very likely double-count on top of the contamination already suspected below, not resolve it. See `parts/bonds/GATE_2008_STATUS.md`. |
 | 2001–2010 over-sums up to +10.2% | probable private-label double-count between `agency_mbs` and `abs` |
 | `bonds.abs` reads `seg_abs_auto_card` | documented proxy; no `seg_abs_total` exists |
 | ~~Aggregates have no domains, wild sigma~~ — **FIXED**, real rows for `bonds.treasuries`/`corporate`/`abs` | 6.5 |
@@ -905,13 +905,21 @@ treasuries only, so far, via FRED `FYPUGDA188S`) covers the gap. Done with the e
 unfreeze this step names — head.eyes/crown/neck now render honestly absent pre-record instead
 of a fabricated backward-clamp stub. Unblocks the `domains.csv` recompute (Task 1, next).
 
-**3. The 2008 check — the actual gate. DONE (`TASKS_TO_SECOND_LEG.md` Task 2/4).** Quarterly
-data fetched into `parts/bonds/part_bonds_monthly.csv` (five of six FRED series were already
-natively quarterly under their existing IDs; only `municipals`/`agency_debt` needed a real
-counterpart ID, `SLGMSOQ027S`/`GSEIL`). Run: it **passes**, but not as originally worded — see
-§5.4's finding. `treasuries` tapers hard positive (σ = +3.53); `bonds.abs` tapers hard negative
-(σ = −4.99), not `corporate.high_yield`, which still cannot taper (σ = 0.0, confirmed unchanged
-by the quarterly pull — no split exists at any frequency, a property of the SIFMA data).
+**3. The 2008 check — the actual gate. BLOCKED ON DATA — not amended (`TASK_BONDS_MONTHLY_GATE.md`).**
+Quarterly aggregate data was fetched into `parts/bonds/part_bonds_monthly.csv` (five of six FRED
+series were already natively quarterly under their existing IDs; only `municipals`/`agency_debt`
+needed a real counterpart ID, `SLGMSOQ027S`/`GSEIL`) — but only at the aggregate level. Check 4 as
+written requires `corporate.high_yield` tapering hard negative against `treasuries`; that column
+(and `seg_corporate_ig`) is empty and — confirmed this session via a live fetch, not assumed —
+cannot be filled at any frequency: SIFMA splits investment-grade/high-yield for issuance and
+trading only, never for outstanding. An earlier pass substituted `bonds.abs` for
+`corporate.high_yield` and reported the check passing that way (`treasuries` σ = +3.53, `abs`
+σ = −4.99) — that substitute is now known to be contaminated by an unmodelled private-label MBS
+component (see the `abs.clo`/`private_label_mbs` row above) and the substitution is retracted.
+Check 4 as written is correct and has not run. The aggregates remain *consistent* with the
+expected split (`treasuries` +50.0%, `corporate_total` +0.2%, 2007→2009-Q4) but consistency is not
+demonstration. Real estate proceeds anyway — see `parts/bonds/GATE_2008_STATUS.md` for the full
+reasoning and what would unblock this.
 
 **4. Verify the `bodylib.py` gate. DONE (Task 5).** One `bl.allocate_thin_shares` (thickness)
 and one `bl.segment_series` (monthly override) now used by all three parts; three near-identical

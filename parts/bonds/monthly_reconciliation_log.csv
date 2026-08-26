@@ -1,0 +1,13 @@
+period,part_total,segment_sum,residual_pct,note
+2007.0,184.4712,201.9948,9.50,before=after -- no columns populated this session (SS6 taken; see GATE_2008_STATUS.md)
+2007.25,185.6648,203.2039,9.45,before=after
+2007.5,188.2046,207.6253,10.32,before=after
+2007.75,190.0432,209.3512,10.16,before=after
+2008.0,193.0983,211.9778,9.78,before=after
+2008.25,192.6915,210.6283,9.31,before=after
+2008.5,194.1426,212.4302,9.42,before=after
+2008.75,200.9539,218.1942,8.58,before=after
+2009.0,206.1040,223.3082,8.35,before=after
+2009.25,208.5726,225.3695,8.05,before=after
+2009.5,209.8197,225.7018,7.57,before=after
+2009.75,207.9033,222.0222,6.79,before=after
