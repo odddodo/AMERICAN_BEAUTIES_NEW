@@ -2751,11 +2751,16 @@ def check_baseline_drift():
         if not os.path.exists(full):
             hash_drift.append("%s: MISSING (expected %s)" % (rel_path, expected[:12]))
             continue
-        h = hashlib.sha256()
+        # TASK_PATCH_RECIPE.md Sec 5: hash newline-normalized bytes (CRLF -> LF), not the
+        # raw file -- these are all CSVs under `*.csv text eol=crlf` in .gitattributes, and
+        # a freshly-generated working-tree copy (LF, via csv.writer's own newline="" idiom)
+        # hashes differently from what git checks out on another machine (CRLF, per the
+        # attribute) even though the content is identical. Read whole (files here are small
+        # config/data CSVs, never large enough to need chunking) so a \r\n is never split
+        # across a chunk boundary.
         with open(full, "rb") as f:
-            for chunk in iter(lambda: f.read(65536), b""):
-                h.update(chunk)
-        actual = h.hexdigest()
+            raw = f.read()
+        actual = hashlib.sha256(raw.replace(b"\r\n", b"\n")).hexdigest()
         if actual != expected:
             hash_drift.append("%s: expected %s..., got %s..." % (rel_path, expected[:12], actual[:12]))
     check("every input named in baseline_manifest.md still hashes to its frozen value "

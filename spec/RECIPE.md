@@ -12,15 +12,15 @@ fingers. Rationale in §8.
 
 ## 0. Before you start
 
-Confirm the two gates:
+Confirm the engine gate: `lib/bodylib.py` is the single engine, no per-part
+special cases. A limb built on an unproven engine multiplies the debugging
+surface — you will not know whether a wrong render is the new limb or an old bug.
 
-- Bonds has passed its 2008 leg-split check (`CANON.md` Part 6 step 3).
-- `lib/bodylib.py` is the single engine, no per-part special cases (step 4).
+Per-limb acceptance checks belong to their own limb. A blocked check in one limb
+does not gate another; see that limb's `STATUS.md`.
 
-If either is open, fix it first. A new limb built on an unproven engine multiplies the debugging
-surface, and you will not know whether a wrong-looking render is the new limb or the old bug.
-
-Load **only**: `CANON.md`, this file, `PART_BONDS.md`. Not the whole repo, not the archive.
+Load **only**: `PRINCIPLES.md`, `CONTRACT.md`, this file, and your limb's
+`parts/<name>/INIT.md`. Not the whole repo, not the archive.
 
 ---
 
@@ -139,7 +139,7 @@ you already trust, the script is wrong, not the taxonomy.
 
 ### Relations
 
-Run the `CANON.md` Part 4.1 test at `relation_year`, **on nominal levels, pre-denominator**.
+Run the `CONTRACT.md` §4 test at `relation_year`, **on nominal levels, pre-denominator**.
 
 Log per birth: `key, relation_year, test, parent_before, children_after, part_total_before,
 part_total_after, residual, test_basis, result`.
@@ -189,7 +189,7 @@ Closing a residual without new data means something got fabricated.
 
 ## 6. Domains — compute, test, freeze
 
-Percentile cores with soft tails (`CANON.md` Part 2.2), computed on the **finest available
+Percentile cores with soft tails (`CONTRACT.md` §9), computed on the **finest available
 frequency**.
 
 Run the resolution test on every segment: IQR ≥ 0.30 of the normalised band. Anything under is

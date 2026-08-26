@@ -25,18 +25,31 @@ Every input that feeds a render. Not copied here -- these hashes plus the commit
 SHA above are enough to prove what produced the render (Fix 5: one canonical path,
 no duplicated generated data).
 
-- `parts/chest/part_chest.csv`: `d8b172dc0094972c88eff983e361a4c75424c1f0e0f32ab168e04c44aeb34a0f`
-- `parts/chest/part_chest_monthly.csv`: `f2697f4c25f1b0c607c9ac4e7f8d6d8c5c9305eceb7d44edaa050fb025fc72c8`
-- `parts/head/part_head.csv`: `b11cdac7f2f8a1d83ccc40c15941243a0e999f4654c090ea25b22ab04d54416a`
-- `parts/bonds/part_bonds.csv`: `31b8dfdbf5805638fa921b117e8bb8b9b205a5f9f65b9d444a06d2ed3e7c79b6`
-- `parts/bonds/part_bonds_monthly.csv`: `ac2a5989306ae3930b38adb0077bd52d614a3e59980b1710bf52d47abfa5b410`
-- `parts/bonds/part_bonds_reconstructed.csv`: `edca2d0429b1d2eaf9de94ee84c74868e874eebd906136f0abc2036ddcc36deb`
+**Newline-normalized (`TASK_PATCH_RECIPE.md` Sec 5).** All twelve inputs are CSVs under
+`*.csv text eol=crlf` in `.gitattributes`. Hashing raw bytes made `check_baseline_drift()`
+false-alarm: three of these files (`taxonomy_bonds.csv`, `render_limits.csv`,
+`confidence_tiers.csv`) sat LF-only in the working tree that froze this baseline, while a
+fresh clone checks every `*.csv` out as CRLF per that same attribute -- same content, different
+bytes, a spurious "drift" that was never real. Hashes below are computed on `\r\n` -> `\n`
+normalized bytes (`scripts/validate.py`'s `check_baseline_drift`), which is why the other nine
+files' hashes changed here even though their content didn't move -- normalizing a currently-CRLF
+file necessarily produces a different hash than its raw bytes did. `scripts/freeze_baseline.py`
+was not touched to match (out of scope for the patch that made this fix); if it is ever re-run to
+refreeze, its own `sha256_of` still hashes raw bytes and its output must be re-normalized the same
+way before landing here, or this drift returns.
+
+- `parts/chest/part_chest.csv`: `993480261cb7a66a56266ea0c1627789cf5f1d3a8a901e935fc0ef3cf2db0562`
+- `parts/chest/part_chest_monthly.csv`: `b4bd195cbd92df84dfc74793cd6f437c074191f188d00bd3ea1557854e6dc9a4`
+- `parts/head/part_head.csv`: `5d0f946557f9ca0ef10a3cc0ce84da3fdac6df89e5753e211568caf131ea2d4a`
+- `parts/bonds/part_bonds.csv`: `17d1ad8d7187917cc7385701d5766c023095371274ced635b923a974af68f591`
+- `parts/bonds/part_bonds_monthly.csv`: `c402c2ae186db72452b6ef0daa5a2255a157806135bbc5a01c9bcd06b908a4e5`
+- `parts/bonds/part_bonds_reconstructed.csv`: `1bc0aef7a5c9f40dc74ec5c4a205311cb440c2911ac6f10996ead9ad3b3c7f55`
 - `parts/bonds/taxonomy_bonds.csv`: `0a43208ed2bc66f4aaa20490a514b2eb61abfa2a61a1f365d932af3ceb621ba0`
-- `shared/domains.csv`: `385c41e9e60ed63b6fcc33457c6e30051d036c65bd73d7fe9a988879565f9009`
-- `shared/sigma_tables.csv`: `c82dcce389c8d1b3dc7889f93d025e72011d00bc02480fd975a7183d17c8a973`
+- `shared/domains.csv`: `d3be44f94e789844bab14b9da196e4be626e318c24b2866401015e86b0c06c55`
+- `shared/sigma_tables.csv`: `997fc2925efe07e80976e088b0bab37502b66c0f8f045325be9601ca45f02707`
 - `shared/render_limits.csv`: `b3f2581ae97e2e05eb8deef69a916aee30206bf9a0ee8223796aa5e454bb397f`
 - `shared/confidence_tiers.csv`: `79f13c204dd1b5b8692583537ed1da7ab60a2dc4b05b18a7592d7a8bd7c8ffd9`
-- `shared/events.csv`: `e5032f9aa5eceb0a5e93c4245c9025918c4dc053638c8678ce99950c8429cf63`
+- `shared/events.csv`: `10388e877e26c1100c15538077cf711203bc07a91f4386aacb22273957f0f51e`
 
 ## `data_frac` basis
 

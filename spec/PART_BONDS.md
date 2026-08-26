@@ -83,8 +83,8 @@ Tolerance: the reconciliation residual already tracked for this limb. Log the te
 birth year and store `relation` in `taxonomy_bonds.csv`. If a birth passes neither test cleanly,
 flag it `ambiguous` and render it as a branch with a hollow circle rather than forcing a call.
 
-> **[RESTRUCTURE reconciliation note]** Two refinements postdate this section; see `CANON.md`
-> §6.1 rather than restating the reasoning here. First, **the test runs on nominal levels,
+> **[RESTRUCTURE reconciliation note]** Two refinements postdate this section; see `CONTRACT.md`
+> §4 rather than restating the reasoning here. First, **the test runs on nominal levels,
 > pre-denominator** — on ÷GDP ratios a growing denominator can masquerade as every segment
 > shrinking at once. Second, **the test runs at `relation_year` (first appearance), not `birth`
 > (materiality)** — those are now two separate columns (§5 below); running the test at a
@@ -133,7 +133,7 @@ immaterial segment as nonexistent.
 
 > **[RESTRUCTURE reconciliation note]** This section still implies a single `birth`. There are
 > now three columns — `birth` (materiality), `relation_year` (first appearance), and
-> `birth_basis` (`observed`/`interpolated`/`asserted`/`no_data`) — see `CANON.md` §6.3 rather
+> `birth_basis` (`observed`/`interpolated`/`asserted`/`no_data`) — see `CONTRACT.md` §3 rather
 > than restating the schema here.
 
 ---
@@ -195,8 +195,8 @@ existing chest (a degenerate tree must render unchanged).
    Notation resolves to `subdivision`.
 3. **MBS 1970.** `part_total` steps up; no existing segment shrinks. Notation resolves to
    `branch` [RESTRUCTURE note: as built, `agency_mbs` resolves `ambiguous` under the
-   nominal-basis test, on both the ratio and nominal bases — see `CANON.md` Part 8. Check left
-   as written]. A new axis appears in the render, and every pre-existing branch holds its slot
+   nominal-basis test, on both the ratio and nominal bases — see `parts/bonds/STATUS.md`. Check
+   left as written]. A new axis appears in the render, and every pre-existing branch holds its slot
    (Amendment 04 check 1).
 4. **2008 — the leg splits.** [RESTRUCTURE note, `TASKS_TO_SECOND_LEG.md` Task 4, run on real
    quarterly data: over 2007-Q4→2009-Q2, `treasuries` tapers hard positive (σ = +3.53) while
@@ -206,7 +206,7 @@ existing chest (a degenerate tree must render unchanged).
    stays mildly positive (σ = +1.29), unlike the private-label ABS/MBS that actually collapsed.
    This is the deleveraging archetype and the single most important thing this limb has to
    show; it appears, on `bonds.abs`, not on the segment originally named here. See
-   `CANON.md` §5.4 for the full finding.] Over a 2007-12 → 2009-06 window, the `high_yield`
+   `spec/READING.md` §5.4 for the full finding.] Over a 2007-12 → 2009-06 window, the `high_yield`
    segment tapers hard negative while `treasuries` tapers positive. This is the deleveraging
    archetype and the single most important thing this limb has to show; if it does not appear,
    the limb is wrong.

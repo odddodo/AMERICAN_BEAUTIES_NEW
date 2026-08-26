@@ -122,3 +122,20 @@ the next limb), see `KNOWN_GAPS.md` in this folder — summarised here, not dupl
 
 **Data enhancement comes after real estate, not before.** Which gaps cost a reading is only
 visible once there is a reading to lose.
+
+---
+
+## Do not delete: `taxonomy_bonds.csv.bak`, `taxonomy_bonds.csv.bak_b3b`
+
+Despite the extension, these are **live inputs, not backups**. `scripts/validate.py` opens both
+at runtime as the "before" snapshot for two regression diffs
+(`b3a_task3_births_and_immaterial`, and a second check near line 2473). Deleting them crashes
+`validate.py` with `FileNotFoundError`.
+
+A cleanup pass in the spec-split session tried exactly that and had to restore them from git.
+If they are ever to be removed, the two checks must be repointed at a properly named fixture
+first — e.g. `parts/bonds/fixtures/taxonomy_b3a_before.csv`.
+
+`.gitignore` already carries the matching exception (`!parts/bonds/taxonomy_bonds.csv.bak` /
+`!parts/bonds/taxonomy_bonds.csv.bak_b3b`, with a comment explaining why) — that part was already
+in place before this note was added; nothing further was needed there.

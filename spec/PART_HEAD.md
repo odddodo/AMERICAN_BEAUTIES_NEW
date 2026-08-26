@@ -97,12 +97,13 @@ segment, not its deepest.**
 | Neck (short leg) | `TB3MS` | **Jan 1934** | 3-month bill, secondary market |
 | Neck (deep) | NBER Macrohistory / Homer & Sylla long-term US government bond yields | ~1900 | reconstruction; `M`/`L` confidence |
 
-> **[RESTRUCTURE note]** `CANON.md` §4.2 documents a known defect: `clamp` conflates a data
-> wall (before a series' first observation) with a stale feed (after its last), sharing one
-> flag and one colour. `head.eyes` is the named example — it holds its 1990 first observation
-> backward 51 years at a fabricated full-computed width. See `CANON.md` Part 8 step 2 for the
-> fix (an explicit head unfreeze from Dominik is required before it can be applied). The head
-> is frozen; nothing here changes as a result of this note.
+> **[RESTRUCTURE note]** `lib/ENGINE.md`'s open-items table documents a known defect (now marked
+> FIXED there): `clamp` conflated a data wall (before a series' first observation) with a stale
+> feed (after its last), sharing one flag and one colour. `head.eyes` is the named example — it
+> held its 1990 first observation backward 51 years at a fabricated full-computed width. See
+> `lib/ENGINE.md` for the fix (`resolve_gated`; an explicit head unfreeze from Dominik was
+> required before it could be applied — done). For the original defect narrative in full, see
+> `archive/CANON.md` §4.2. The head is frozen; nothing here changes as a result of this note.
 
 ### Resulting tiers for the head
 - **1990 → present:** all four segments at `data` confidence. Full head.
